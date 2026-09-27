@@ -359,6 +359,8 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 
 	resultCh := make(chan *Block, 1)
 	cancelCh := make(chan struct{})
+	var closeCancelOnce sync.Once
+	closeCancel := func() { closeCancelOnce.Do(func() { close(cancelCh) }) }
 	var wg sync.WaitGroup
 
 	// Spawn mining threads with interleaved nonce ranges
@@ -407,7 +409,7 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 					atomic.AddInt64(&m.totalHashes, localHashes)
 					select {
 					case resultCh <- threadBlock:
-						close(cancelCh)
+						closeCancel()
 					default:
 					}
 					return
@@ -435,7 +437,7 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 					fmt.Println("New block detected from network, restarting...")
 					select {
 					case resultCh <- nil:
-						close(cancelCh)
+						closeCancel()
 					default:
 					}
 					return
@@ -449,7 +451,7 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 	select {
 	case result = <-resultCh:
 	case <-m.stopCh:
-		close(cancelCh)
+		closeCancel()
 		wg.Wait()
 		return nil, false
 	}
