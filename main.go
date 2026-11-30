@@ -332,7 +332,23 @@ func setupNetworkAccess(node *Node, port string) {
 		return
 	}
 
+	if ip := net.ParseIP(externalIP); ip != nil && !isPubliclyRoutable(ip) {
+		fmt.Printf("Router's external address %s is not public (ISP carrier-grade NAT or double NAT).\n", externalIP)
+		fmt.Println("This node can connect out and sync normally, but other nodes cannot connect in.")
+		return
+	}
+
 	fmt.Printf("Public address: %s:%s (UPnP configured)\n", externalIP, port)
+}
+
+// isPubliclyRoutable reports whether ip is reachable from the internet:
+// not private, loopback, link-local, or carrier-grade NAT (100.64.0.0/10).
+func isPubliclyRoutable(ip net.IP) bool {
+	if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+		return false
+	}
+	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
+	return !cgnat.Contains(ip)
 }
 
 // waitForShutdown waits for a shutdown signal and exits gracefully

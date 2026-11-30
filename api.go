@@ -271,6 +271,35 @@ func (n *Node) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// isLocalRequest reports whether a request came from this machine directly.
+// Requests relayed by a local reverse proxy or tunnel (e.g. cloudflared, nginx)
+// also arrive from 127.0.0.1, so any proxy header disqualifies them.
+func isLocalRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() {
+		return false
+	}
+	for _, h := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "Cf-Connecting-Ip", "True-Client-Ip"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// requireLocal rejects non-local requests to operator-only endpoints.
+func requireLocal(w http.ResponseWriter, r *http.Request) bool {
+	if !isLocalRequest(r) {
+		respondError(w, http.StatusForbidden, "This endpoint is only available from the node's own machine")
+		return false
+	}
+	return true
+}
+
 // handleAdminAnnounceUpdate allows a seed node operator to manually trigger
 // re-emission of an update announcement. Restricted to localhost.
 func (n *Node) handleAdminAnnounceUpdate(w http.ResponseWriter, r *http.Request) {
@@ -279,10 +308,7 @@ func (n *Node) handleAdminAnnounceUpdate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Restrict to localhost only
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if host != "127.0.0.1" && host != "::1" && host != "localhost" {
-		respondError(w, http.StatusForbidden, "Admin endpoints are localhost only")
+	if !requireLocal(w, r) {
 		return
 	}
 
@@ -579,6 +605,9 @@ func (n *Node) handleMine(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusMethodNotAllowed, "Only POST allowed")
 		return
 	}
+	if !requireLocal(w, r) {
+		return
+	}
 
 	minerAddress := r.URL.Query().Get("miner")
 	if minerAddress == "" {
@@ -805,6 +834,9 @@ func (n *Node) handleAddPeer(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusMethodNotAllowed, "Only POST allowed")
 		return
 	}
+	if !requireLocal(w, r) {
+		return
+	}
 
 	address := r.URL.Query().Get("addr")
 	if address == "" {
@@ -842,6 +874,9 @@ func (n *Node) handleBanPeer(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusMethodNotAllowed, "Only POST allowed")
 		return
 	}
+	if !requireLocal(w, r) {
+		return
+	}
 
 	if n.PeerManager == nil {
 		respondError(w, http.StatusNotImplemented, "Peer manager not available")
@@ -875,6 +910,9 @@ func (n *Node) handleBanPeer(w http.ResponseWriter, r *http.Request) {
 func (n *Node) handleUnbanPeer(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		respondError(w, http.StatusMethodNotAllowed, "Only POST allowed")
+		return
+	}
+	if !requireLocal(w, r) {
 		return
 	}
 

@@ -98,6 +98,8 @@ func DefaultNetworkConfig() *NetworkConfig {
 			"seed7.dilithiumcoin.com:1701",
 			"seed8.dilithiumcoin.com:1701",
 			"seed9.dilithiumcoin.com:1701",
+			// Hardcoded IP fallbacks: keep bootstrapping working if DNS records go stale.
+			"198.23.187.153:1701", // seed1 VPS (Enterprise)
 		},
 
 		// Connection limits

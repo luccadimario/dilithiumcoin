@@ -2204,22 +2204,47 @@ func (pm *PeerManager) checkAndConnectPeers() {
 
 	if needed > 0 {
 		fmt.Printf("Need %d more outbound peers (have %d)\n", needed, outbound)
+
+		// Fully disconnected: seeds (incl. -connect and hardcoded IPs) are the
+		// fastest way back onto the network, so try them before a stale address book.
+		if outbound == 0 {
+			pm.connectToSeeds()
+			if needed = pm.config.MinPeers - pm.OutboundCount(); needed <= 0 {
+				return
+			}
+		}
+
 		pm.connectToNewPeers(needed)
 
 		// If we still don't have enough peers, fall back to seed nodes
-		outbound = pm.OutboundCount()
-		if outbound < pm.config.MinPeers && len(pm.seedNodes) > 0 {
+		if outbound > 0 && pm.OutboundCount() < pm.config.MinPeers {
 			fmt.Println("Address book exhausted, falling back to seed nodes...")
-			for _, seed := range pm.seedNodes {
-				if pm.IsConnected(seed) {
-					continue
-				}
-				if err := pm.Connect(seed); err == nil {
-					fmt.Printf("Reconnected to seed node: %s\n", seed)
-				}
-			}
+			pm.connectToSeeds()
 		}
 	}
+}
+
+// connectToSeeds dials every configured seed node we aren't already connected to.
+func (pm *PeerManager) connectToSeeds() {
+	for _, seed := range pm.seedNodes {
+		if pm.IsConnected(seed) {
+			continue
+		}
+		if err := pm.Connect(seed); err == nil {
+			fmt.Printf("Reconnected to seed node: %s\n", seed)
+		}
+	}
+}
+
+// maxDialsPerCycle bounds how many address-book entries one maintenance cycle
+// dials. Without a bound, a book full of dead addresses (each costing up to
+// ConnectTimeout) stalls the 30s maintenance loop for an hour or more.
+func maxDialsPerCycle(needed int) int {
+	n := needed * 4
+	if n < 8 {
+		n = 8
+	}
+	return n
 }
 
 // connectToNewPeers attempts to connect to new peers from address book.
@@ -2275,10 +2300,13 @@ func (pm *PeerManager) connectToNewPeers(count int) {
 	candidates = append(prioritized, rest...)
 
 	connected := 0
+	dials := 0
+	limit := maxDialsPerCycle(count)
 	for _, entry := range candidates {
-		if connected >= count {
+		if connected >= count || dials >= limit {
 			break
 		}
+		dials++
 
 		addr := entry.Addr.Address()
 		if err := pm.Connect(addr); err == nil {
