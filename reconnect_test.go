@@ -72,3 +72,16 @@ func TestDisconnectedNodeTriesSeedsFirst(t *testing.T) {
 		t.Fatalf("one cycle dialed %d addresses", got)
 	}
 }
+
+// A cycle stops dialing once its time budget is spent, even under the dial cap.
+func TestConnectToNewPeersRespectsTimeBudget(t *testing.T) {
+	old := addrBookDialBudget
+	addrBookDialBudget = 0 // budget exhausted before the first dial
+	defer func() { addrBookDialBudget = old }()
+
+	pm := newReconnectTestPM(t, closedLocalPorts(t, 20))
+	pm.connectToNewPeers(3)
+	if got := attempted(pm); got != 0 {
+		t.Fatalf("dialed %d addresses with no time budget left, want 0", got)
+	}
+}

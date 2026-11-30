@@ -2236,6 +2236,11 @@ func (pm *PeerManager) connectToSeeds() {
 	}
 }
 
+// addrBookDialBudget bounds how long one maintenance cycle spends dialing
+// address-book entries, so a node that loses its last peer mid-cycle gets to
+// the seeds-first path within about a minute. A var so tests can shorten it.
+var addrBookDialBudget = 45 * time.Second
+
 // maxDialsPerCycle bounds how many address-book entries one maintenance cycle
 // dials. Without a bound, a book full of dead addresses (each costing up to
 // ConnectTimeout) stalls the 30s maintenance loop for an hour or more.
@@ -2302,8 +2307,9 @@ func (pm *PeerManager) connectToNewPeers(count int) {
 	connected := 0
 	dials := 0
 	limit := maxDialsPerCycle(count)
+	deadline := time.Now().Add(addrBookDialBudget)
 	for _, entry := range candidates {
-		if connected >= count || dials >= limit {
+		if connected >= count || dials >= limit || time.Now().After(deadline) {
 			break
 		}
 		dials++
