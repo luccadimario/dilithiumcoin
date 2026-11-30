@@ -31,3 +31,22 @@ cmd/dilithium-wallet/frontend/dist/
 release-v4.0.1/
 dilithium-linux-*
 /dilithium-wallet
+
+# Exchange / buy desk secrets and data — never commit
+exchange_seed.enc
+exchange.db
+exchange.db-*
+desk_seed.txt
+desk.db
+desk.db-*
+
+# Build outputs (root and per-command binaries)
+/dilithium-*
+/cmd/*/dilithium-*
+!/cmd/*/dilithium-*.go
+/cmd/dilithium-cli/rebellion-cli
+*.zip
+
+# Frontend deps/builds for newer apps
+cmd/*/frontend/node_modules/
+cmd/*/frontend/dist/
