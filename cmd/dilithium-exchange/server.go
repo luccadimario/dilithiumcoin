@@ -59,6 +59,8 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	// Auth (public)
 	mux.HandleFunc("POST /api/auth/challenge", s.handleAuthChallenge)
 	mux.HandleFunc("POST /api/auth/verify", s.handleAuthVerify)
+	mux.HandleFunc("POST /api/auth/dlt-challenge", s.handleDLTAuthChallenge)
+	mux.HandleFunc("POST /api/auth/dlt-verify", s.handleDLTAuthVerify)
 
 	// Auth (requires JWT)
 	mux.HandleFunc("POST /api/auth/link-dlt", s.requireAuth(s.handleLinkDLT))

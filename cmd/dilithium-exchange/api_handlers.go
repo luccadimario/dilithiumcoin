@@ -112,6 +112,111 @@ func (s *Server) handleAuthVerify(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleDLTAuthChallenge issues a login challenge for DLT-wallet based sign-in.
+// The client signs the returned message with dilithium-cli sign-message.
+func (s *Server) handleDLTAuthChallenge(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DLTAddress string `json:"dlt_address"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, 400, "invalid request body")
+		return
+	}
+	dltAddr := strings.ToLower(strings.TrimSpace(req.DLTAddress))
+	if !IsValidDLTAddress(dltAddr) {
+		writeError(w, 400, "invalid DLT address (must be 40-char hex)")
+		return
+	}
+
+	nonce, err := GenerateNonce()
+	if err != nil {
+		writeError(w, 500, "failed to generate nonce")
+		return
+	}
+
+	// Store nonce keyed to a pseudo-ETH address derived from the DLT address.
+	// 0x + dlt_address is 42 chars, valid ETH-like format for our DB.
+	pseudoETH := "0x" + dltAddr
+	expiresAt := time.Now().Add(nonceExpiry).Unix()
+	if err := s.db.StoreNonce(nonce, pseudoETH, expiresAt); err != nil {
+		writeError(w, 500, "failed to store nonce")
+		return
+	}
+
+	message := fmt.Sprintf("dilithium-exchange:login:%s:%s", dltAddr, nonce)
+	writeSuccess(w, map[string]string{
+		"message": message,
+		"nonce":   nonce,
+	})
+}
+
+// handleDLTAuthVerify verifies a Dilithium signature on the login challenge
+// and returns a JWT if valid. No MetaMask required.
+func (s *Server) handleDLTAuthVerify(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DLTAddress string `json:"dlt_address"`
+		Nonce      string `json:"nonce"`
+		Signature  string `json:"signature"`
+		PublicKey  string `json:"public_key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, 400, "invalid request body")
+		return
+	}
+
+	dltAddr := strings.ToLower(strings.TrimSpace(req.DLTAddress))
+	if !IsValidDLTAddress(dltAddr) {
+		writeError(w, 400, "invalid DLT address")
+		return
+	}
+
+	pseudoETH := "0x" + dltAddr
+	valid, err := s.db.ConsumeNonce(req.Nonce, pseudoETH)
+	if err != nil || !valid {
+		writeError(w, 401, "invalid or expired nonce")
+		return
+	}
+
+	challenge := fmt.Sprintf("dilithium-exchange:login:%s:%s", dltAddr, req.Nonce)
+	ok, err := VerifyDLTOwnership(dltAddr, challenge, req.Signature, req.PublicKey)
+	if err != nil || !ok {
+		writeError(w, 401, fmt.Sprintf("signature verification failed: %v", err))
+		return
+	}
+
+	// Get or create user with pseudo-ETH address as the account key
+	user, err := s.db.GetUserByETH(pseudoETH)
+	if err != nil {
+		writeError(w, 500, "database error")
+		return
+	}
+	if user == nil {
+		user, err = s.db.CreateUser(pseudoETH)
+		if err != nil {
+			writeError(w, 500, "failed to create user")
+			return
+		}
+		// Auto-link the DLT address since they proved ownership to log in
+		_ = s.db.LinkDLTAddress(user.ID, dltAddr)
+		_ = s.db.CreditBalance(user.ID, "DLT", 0)
+	} else {
+		s.db.UpdateLastLogin(user.ID)
+	}
+
+	token, err := GenerateJWT(user.ID, pseudoETH, s.config.JWTSecret)
+	if err != nil {
+		writeError(w, 500, "failed to generate token")
+		return
+	}
+
+	writeSuccess(w, map[string]interface{}{
+		"token":       token,
+		"eth_address": pseudoETH,
+		"dlt_address": dltAddr,
+		"user_id":     user.ID,
+	})
+}
+
 func (s *Server) handleLinkDLT(w http.ResponseWriter, r *http.Request) {
 	claims := claimsFromCtx(r.Context())
 	var req struct {

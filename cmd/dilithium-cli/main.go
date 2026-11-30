@@ -46,6 +46,8 @@ func main() {
 	// Transaction commands
 	case "send":
 		cmdSend(args)
+	case "sign-message":
+		cmdSignMessage(args)
 	case "transaction", "tx":
 		handleTransaction(args)
 
@@ -145,6 +147,7 @@ func printUsage() {
 	fmt.Println("TRANSACTION COMMANDS:")
 	fmt.Println("  send <address> <amount>   Send DLT to an address")
 	fmt.Println("  tx sign [options]         Sign a transaction manually")
+	fmt.Println("  sign-message --message M  Sign an arbitrary message (for exchange login etc.)")
 	fmt.Println()
 	fmt.Println("NETWORK COMMANDS:")
 	fmt.Println("  status                    Node status")
