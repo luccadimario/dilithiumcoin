@@ -28,6 +28,7 @@
     { id: 'send', label: 'Send', icon: '↑' },
     { id: 'receive', label: 'Receive', icon: '↓' },
     { id: 'history', label: 'History', icon: '☰' },
+    { id: 'game', label: 'Frontier', icon: '★' },
     { id: 'settings', label: 'Settings', icon: '⚙' },
   ]
 </script>

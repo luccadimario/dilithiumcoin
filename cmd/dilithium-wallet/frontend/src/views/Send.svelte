@@ -5,6 +5,7 @@
   let recipient = ''
   let amount = ''
   let fee = '0.0001'
+  let memo = ''
   let step = 'form' // 'form', 'confirm', 'result'
   let sending = false
   let result = null
@@ -32,7 +33,7 @@
   async function send() {
     sending = true
     try {
-      result = await window.go.main.App.SendTransaction(recipient, amount, fee)
+      result = await window.go.main.App.SendTransaction(recipient, amount, fee, memo)
       step = 'result'
       if (result.success) {
         showToast('Transaction sent!', 'success')
@@ -50,6 +51,7 @@
     recipient = ''
     amount = ''
     fee = '0.0001'
+    memo = ''
     step = 'form'
     result = null
   }
@@ -100,6 +102,20 @@
         {/if}
       </div>
 
+      <div class="form-group">
+        <label for="memo">
+          Memo / Data (Optional)
+          <span class="fee-min">Max 256 chars</span>
+        </label>
+        <input
+          id="memo"
+          type="text"
+          bind:value={memo}
+          placeholder="Public message or game command"
+          maxlength="256"
+        />
+      </div>
+
       <button class="btn btn-primary" on:click={review} disabled={feeInvalid}>
         Review Transaction
       </button>
@@ -123,6 +139,13 @@
         <span class="detail-label">Fee</span>
         <span class="detail-value">{fee} DLT</span>
       </div>
+
+      {#if memo}
+        <div class="confirm-detail">
+          <span class="detail-label">Memo</span>
+          <span class="detail-value italic">"{memo}"</span>
+        </div>
+      {/if}
 
       <div class="confirm-detail total">
         <span class="detail-label">Total</span>

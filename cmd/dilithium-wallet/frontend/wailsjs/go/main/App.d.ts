@@ -6,6 +6,8 @@ export function CreateWallet(arg1:string):Promise<main.WalletInfo>;
 
 export function CreateWalletWithMnemonic(arg1:string):Promise<main.MnemonicResult>;
 
+export function ExecuteGameAction(arg1:string,arg2:string):Promise<main.TxResult>;
+
 export function ExportPrivateKey():Promise<string>;
 
 export function GetAddress():Promise<string>;
@@ -13,6 +15,8 @@ export function GetAddress():Promise<string>;
 export function GetBalance():Promise<main.BalanceInfo>;
 
 export function GetNodeURL():Promise<string>;
+
+export function GetShipName():Promise<string>;
 
 export function GetTransactionHistory():Promise<Array<main.TransactionInfo>>;
 
@@ -30,8 +34,10 @@ export function LockWallet():Promise<void>;
 
 export function RestoreFromMnemonic(arg1:string,arg2:string):Promise<main.WalletInfo>;
 
-export function SendTransaction(arg1:string,arg2:string,arg3:string):Promise<main.TxResult>;
+export function SendTransaction(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.TxResult>;
 
 export function SetNodeURL(arg1:string):Promise<void>;
+
+export function SetShipName(arg1:string):Promise<void>;
 
 export function TestConnection():Promise<main.NodeStatus>;

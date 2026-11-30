@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -302,7 +303,7 @@ func (api *apiService) getBalance(address string) BalanceInfo {
 }
 
 // sendTransaction signs and submits a transaction to the node
-func (api *apiService) sendTransaction(ws *walletService, to string, amountDLT string, feeDLT string) TxResult {
+func (api *apiService) sendTransaction(ws *walletService, to string, amountDLT string, feeDLT string, data string) TxResult {
 	if ws.privateKey == nil {
 		return TxResult{Success: false, Message: "wallet is locked"}
 	}
@@ -333,10 +334,17 @@ func (api *apiService) sendTransaction(ws *walletService, to string, amountDLT s
 
 	// Create and sign transaction (includes fee in signing data)
 	timestamp := time.Now().Unix()
-	txData := fmt.Sprintf("dilithium-mainnet:%s%s%d%d%d", fromAddress, to, amount, fee, timestamp)
+
+	// If Data field is non-empty, include it in the signing data (shannon #13)
+	var txSignData string
+	if data != "" {
+		txSignData = fmt.Sprintf("dilithium-mainnet:%s%s%d%d%d:%s", fromAddress, to, amount, fee, timestamp, data)
+	} else {
+		txSignData = fmt.Sprintf("dilithium-mainnet:%s%s%d%d%d", fromAddress, to, amount, fee, timestamp)
+	}
 
 	sig := make([]byte, mode3.SignatureSize)
-	mode3.SignTo(ws.privateKey, []byte(txData), sig)
+	mode3.SignTo(ws.privateKey, []byte(txSignData), sig)
 	signatureHex := hex.EncodeToString(sig)
 
 	// Submit to node
@@ -345,6 +353,7 @@ func (api *apiService) sendTransaction(ws *walletService, to string, amountDLT s
 		"to":         to,
 		"amount":     amount,
 		"fee":        fee,
+		"data":       data,
 		"timestamp":  timestamp,
 		"signature":  signatureHex,
 		"public_key": publicKeyHex,
@@ -360,6 +369,33 @@ func (api *apiService) sendTransaction(ws *walletService, to string, amountDLT s
 	}
 
 	return TxResult{Success: resp.Success, Message: resp.Message}
+}
+
+// fetchPeers fetches active peers from a node to expand the discovery list
+func (api *apiService) fetchPeers(nodeURL string) []string {
+	resp, err := api.getJSON(nodeURL + "/peers")
+	if err != nil {
+		return nil
+	}
+
+	if !resp.Success {
+		return nil
+	}
+
+	var peers []string
+	if active, ok := resp.Data["active"].([]interface{}); ok {
+		for _, p := range active {
+			if pMap, ok := p.(map[string]interface{}); ok {
+				if addr, ok := pMap["address"].(string); ok {
+					// Convert P2P address to API address (assumption: API is on P2P port + 3000 or fixed 8001)
+					// For now, let's just try the common API ports based on the P2P address
+					host, _, _ := net.SplitHostPort(addr)
+					peers = append(peers, "http://"+host+":8001")
+				}
+			}
+		}
+	}
+	return peers
 }
 
 // getTransactionHistory fetches transaction history from the node

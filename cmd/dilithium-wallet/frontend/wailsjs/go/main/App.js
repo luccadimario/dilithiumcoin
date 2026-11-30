@@ -10,6 +10,10 @@ export function CreateWalletWithMnemonic(arg1) {
   return window['go']['main']['App']['CreateWalletWithMnemonic'](arg1);
 }
 
+export function ExecuteGameAction(arg1, arg2) {
+  return window['go']['main']['App']['ExecuteGameAction'](arg1, arg2);
+}
+
 export function ExportPrivateKey() {
   return window['go']['main']['App']['ExportPrivateKey']();
 }
@@ -24,6 +28,10 @@ export function GetBalance() {
 
 export function GetNodeURL() {
   return window['go']['main']['App']['GetNodeURL']();
+}
+
+export function GetShipName() {
+  return window['go']['main']['App']['GetShipName']();
 }
 
 export function GetTransactionHistory() {
@@ -58,12 +66,16 @@ export function RestoreFromMnemonic(arg1, arg2) {
   return window['go']['main']['App']['RestoreFromMnemonic'](arg1, arg2);
 }
 
-export function SendTransaction(arg1, arg2, arg3) {
-  return window['go']['main']['App']['SendTransaction'](arg1, arg2, arg3);
+export function SendTransaction(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SendTransaction'](arg1, arg2, arg3, arg4);
 }
 
 export function SetNodeURL(arg1) {
   return window['go']['main']['App']['SetNodeURL'](arg1);
+}
+
+export function SetShipName(arg1) {
+  return window['go']['main']['App']['SetShipName'](arg1);
 }
 
 export function TestConnection() {

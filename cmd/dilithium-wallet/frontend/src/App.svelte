@@ -8,6 +8,7 @@
   import Receive from './views/Receive.svelte'
   import History from './views/History.svelte'
   import Settings from './views/Settings.svelte'
+  import Game from './views/Game.svelte'
 
   onMount(async () => {
     try {
@@ -47,6 +48,8 @@
           <Receive />
         {:else if $currentView === 'history'}
           <History />
+        {:else if $currentView === 'game'}
+          <Game />
         {:else if $currentView === 'settings'}
           <Settings />
         {:else}
