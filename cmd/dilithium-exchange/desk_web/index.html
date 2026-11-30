@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buy DLT — Dilithium</title>
+  <link rel="stylesheet" href="/assets/desk.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">◆</span> Dilithium</a>
+    <span class="tag">Buy DLT</span>
+  </header>
+
+  <main id="app">
+    <!-- Buy view -->
+    <section id="buy-view" hidden>
+      <div class="hero">
+        <p class="eyebrow">Current price</p>
+        <p class="price"><span id="price">—</span><span class="unit"> per DLT</span></p>
+        <p class="sub" id="remaining"></p>
+      </div>
+
+      <div class="ladder card">
+        <div class="ladder-head">
+          <h2>Price steps</h2>
+          <p class="muted">DLT is sold in batches. When a batch sells out, the next one costs a little more.</p>
+        </div>
+        <ol id="ladder" class="steps"></ol>
+      </div>
+
+      <div id="paused" class="banner warn" hidden>The desk is paused right now. Please check back later.</div>
+      <div id="soldout" class="banner" hidden>Everything on offer has been sold. Thank you!</div>
+
+      <form id="buy-form" class="card form" novalidate>
+        <h2>Buy DLT</h2>
+
+        <label class="field">
+          <span class="label">Amount</span>
+          <div class="amount-row">
+            <input id="amount" inputmode="decimal" autocomplete="off" placeholder="1000" required>
+            <div class="seg" role="radiogroup" aria-label="Amount unit">
+              <button type="button" class="seg-btn on" data-unit="dlt" aria-pressed="true">DLT</button>
+              <button type="button" class="seg-btn" data-unit="usd" aria-pressed="false">USD</button>
+            </div>
+          </div>
+          <span class="hint" id="estimate">&nbsp;</span>
+        </label>
+
+        <fieldset class="field">
+          <legend class="label">Pay with</legend>
+          <div id="currencies" class="currency-grid"></div>
+        </fieldset>
+
+        <label class="field">
+          <span class="label">Your DLT address</span>
+          <input id="address" autocomplete="off" spellcheck="false" placeholder="dlt1…" required>
+          <span class="hint">From your Dilithium wallet. DLT is sent here, so double-check it.</span>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" id="attest">
+          <span>I'm not located in New York State or in a country under US sanctions, and I understand DLT is an experimental cryptocurrency with no guaranteed value. Sales are final.</span>
+        </label>
+
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <button id="submit" class="primary" type="submit">Get quote</button>
+        <p class="fine" id="limits"></p>
+      </form>
+    </section>
+
+    <!-- Order view -->
+    <section id="order-view" hidden>
+      <a href="/" class="back">← New order</a>
+
+      <ol class="progress" id="progress">
+        <li data-step="pay">Pay</li>
+        <li data-step="confirm">Confirm</li>
+        <li data-step="send">Send DLT</li>
+        <li data-step="done">Done</li>
+      </ol>
+
+      <div class="card order">
+        <h2 id="order-title">Send your payment</h2>
+        <p id="order-lead" class="muted"></p>
+
+        <div id="pay-box" class="pay-box">
+          <div class="kv">
+            <span class="k">Send exactly</span>
+            <span class="v big"><span id="pay-amount"></span> <span id="pay-cur"></span>
+              <button class="copy" data-copy="pay-amount" type="button">Copy</button></span>
+          </div>
+          <div class="kv">
+            <span class="k">To this address</span>
+            <span class="v mono wrap"><span id="pay-address"></span>
+              <button class="copy" data-copy="pay-address" type="button">Copy</button></span>
+          </div>
+          <div class="kv">
+            <span class="k">Network</span>
+            <span class="v" id="pay-network"></span>
+          </div>
+          <p id="network-warning" class="banner warn small"></p>
+          <a id="pay-uri" class="secondary" href="#">Open in wallet app</a>
+          <p class="timer" id="timer"></p>
+        </div>
+
+        <dl class="summary">
+          <div><dt>You get</dt><dd><span id="o-dlt"></span> DLT</dd></div>
+          <div><dt>Total</dt><dd>$<span id="o-usd"></span></dd></div>
+          <div><dt>Received so far</dt><dd id="o-received"></dd></div>
+          <div class="stack"><dt>Sending to</dt><dd class="mono wrap" id="o-address"></dd></div>
+          <div id="o-tx-row" class="stack" hidden><dt>DLT transaction</dt><dd class="mono wrap" id="o-tx"></dd></div>
+        </dl>
+
+        <p class="fine">Bookmark this page to check on your order later. Questions? Include this order ID: <span class="mono" id="o-id"></span></p>
+      </div>
+    </section>
+
+    <section id="not-found" hidden class="card">
+      <h2>Order not found</h2>
+      <p class="muted">Check the link, or <a href="/">start a new order</a>.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>DLT is sold directly by the Dilithium developer from a treasury wallet. Payments go to a one-time address and DLT is sent to you automatically once the payment confirms. Prices are set by the seller, not a market. DLT is experimental software — only buy what you can afford to lose.</p>
+  </footer>
+
+  <script src="/assets/desk.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Desk admin — Dilithium</title>
+  <link rel="stylesheet" href="/assets/desk.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">◆</span> Dilithium</a>
+    <span class="tag">Desk admin</span>
+  </header>
+
+  <main class="wide">
+    <form id="login" class="card form login">
+      <h2>Admin sign-in</h2>
+      <label class="field">
+        <span class="label">Admin token (DESK_ADMIN_TOKEN)</span>
+        <input id="token" type="password" autocomplete="current-password">
+      </label>
+      <p id="login-error" class="error" hidden></p>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+
+    <div id="dash" hidden>
+      <div class="tiles" id="tiles"></div>
+
+      <div class="toolbar">
+        <button id="pause-btn" type="button"></button>
+        <button id="csv-btn" type="button">Download sales CSV</button>
+        <span class="grow"></span>
+        <button id="refresh" type="button">Refresh</button>
+        <button id="logout" type="button">Sign out</button>
+      </div>
+
+      <div class="card">
+        <h2>Needs your attention</h2>
+        <p class="muted intro">Late or short payments, failed or slow DLT sends, big overpayments. Nothing here is ever re-sent automatically.</p>
+        <div class="scroll"><table id="review"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="grow flush">Orders</h2>
+          <select id="filter">
+            <option value="">All</option>
+            <option>awaiting_payment</option><option>confirming</option><option>paid</option>
+            <option>delivering</option><option>delivered</option><option>completed</option>
+            <option>delivery_failed</option><option>underpaid</option><option>late_payment</option>
+            <option>expired</option><option>resolved</option>
+          </select>
+        </div>
+        <div class="scroll"><table id="orders"></table></div>
+      </div>
+    </div>
+  </main>
+  <script src="/assets/admin.js"></script>
+</body>
+</html>

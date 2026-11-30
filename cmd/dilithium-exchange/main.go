@@ -12,6 +12,11 @@ import (
 const version = "1.0.0"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "desk" {
+		runDesk(os.Args[2:])
+		return
+	}
+
 	config := parseConfig()
 
 	fmt.Printf("=== Dilithium Exchange v%s ===\n", version)

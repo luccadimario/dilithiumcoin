@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/cloudflare/circl/sign/dilithium/mode3"
@@ -27,6 +29,13 @@ type DLTWallet struct {
 	privateKey *mode3.PrivateKey
 	publicKey  *mode3.PublicKey
 	nodeURL    string
+	httpClient *http.Client
+
+	// Dilithium signing here is deterministic and the node dedupes by signature,
+	// so two identical sends in the same second would collapse into one tx.
+	// Timestamps are therefore forced to be strictly increasing.
+	tsMu   sync.Mutex
+	lastTS int64
 }
 
 // NewDLTWallet loads the exchange's DLT wallet from walletDir.
@@ -62,6 +71,7 @@ func NewDLTWallet(walletDir, nodeURL string) (*DLTWallet, error) {
 		privateKey: &sk,
 		publicKey:  pk,
 		nodeURL:    strings.TrimRight(nodeURL, "/"),
+		httpClient: &http.Client{Timeout: 20 * time.Second},
 	}, nil
 }
 
@@ -103,7 +113,7 @@ type nodeResponse struct {
 
 // GetAddressInfo fetches address info from the Dilithium node.
 func (w *DLTWallet) GetAddressInfo(addr string) (*dltAddrInfo, error) {
-	resp, err := http.Get(w.nodeURL + "/explorer/address?addr=" + addr)
+	resp, err := w.httpClient.Get(w.nodeURL + "/explorer/address?addr=" + addr)
 	if err != nil {
 		return nil, fmt.Errorf("node request: %w", err)
 	}
@@ -125,48 +135,158 @@ func (w *DLTWallet) GetAddressInfo(addr string) (*dltAddrInfo, error) {
 	return &info, nil
 }
 
-// SendDLT signs and submits a DLT transaction to the node.
-// Returns the hex-encoded signature (used as tx ID).
-func (w *DLTWallet) SendDLT(toAddr string, amount, fee int64) (string, error) {
+// SignedDLTTx is a signed transaction ready to submit. ID is its signature,
+// which the node uses as the transaction ID.
+type SignedDLTTx struct {
+	ID      string
+	payload []byte
+}
+
+// nextTimestamp returns a unix timestamp strictly greater than the last one used.
+func (w *DLTWallet) nextTimestamp() int64 {
+	w.tsMu.Lock()
+	defer w.tsMu.Unlock()
+	ts := time.Now().Unix()
+	if ts <= w.lastTS {
+		ts = w.lastTS + 1
+	}
+	w.lastTS = ts
+	return ts
+}
+
+// SignDLT builds and signs a transfer without submitting it, so callers can
+// record the transaction ID before broadcasting.
+func (w *DLTWallet) SignDLT(toAddr string, amount, fee int64) (*SignedDLTTx, error) {
+	to, err := NormalizeDLTAddress(toAddr)
+	if err != nil {
+		return nil, err
+	}
+	if amount <= 0 {
+		return nil, fmt.Errorf("amount must be positive")
+	}
 	if fee <= 0 {
 		fee = DefaultFee
 	}
-	timestamp := time.Now().Unix()
+	timestamp := w.nextTimestamp()
 
-	// Build signing data — matches format in cmd/dilithium-cli/transaction.go
-	txData := fmt.Sprintf("dilithium-mainnet:%s%s%d%d%d", w.address, toAddr, amount, fee, timestamp)
+	// Signing data matches Transaction.Sign in the node (no data field).
+	txData := fmt.Sprintf("dilithium-mainnet:%s%s%d%d%d", w.address, to, amount, fee, timestamp)
 
 	sig := make([]byte, mode3.SignatureSize)
 	mode3.SignTo(w.privateKey, []byte(txData), sig)
 	sigHex := hex.EncodeToString(sig)
 
-	pk := w.privateKey.Public().(*mode3.PublicKey)
-	pubBytes, _ := pk.MarshalBinary()
-
-	tx := map[string]interface{}{
+	pubBytes, _ := w.publicKey.MarshalBinary()
+	payload, _ := json.Marshal(map[string]interface{}{
 		"from":       w.address,
-		"to":         toAddr,
+		"to":         to,
 		"amount":     amount,
 		"fee":        fee,
 		"timestamp":  timestamp,
 		"signature":  sigHex,
 		"public_key": hex.EncodeToString(pubBytes),
-	}
+	})
+	return &SignedDLTTx{ID: sigHex, payload: payload}, nil
+}
 
-	payload, _ := json.Marshal(tx)
-	resp, err := http.Post(w.nodeURL+"/transaction", "application/json", strings.NewReader(string(payload)))
+// SubmitDLT posts a signed transaction to the node.
+func (w *DLTWallet) SubmitDLT(tx *SignedDLTTx) error {
+	resp, err := w.httpClient.Post(w.nodeURL+"/transaction", "application/json", bytes.NewReader(tx.payload))
 	if err != nil {
-		return "", fmt.Errorf("submit transaction: %w", err)
+		return fmt.Errorf("submit transaction: %w", err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 
 	var nr nodeResponse
-	json.Unmarshal(body, &nr)
-	if !nr.Success {
-		return "", fmt.Errorf("node rejected tx: %s", nr.Message)
+	if err := json.Unmarshal(body, &nr); err != nil {
+		return fmt.Errorf("unreadable node response (HTTP %d)", resp.StatusCode)
 	}
-	return sigHex, nil
+	if !nr.Success {
+		return fmt.Errorf("node rejected tx: %s", nr.Message)
+	}
+	return nil
+}
+
+// SendDLT signs and submits a DLT transaction to the node.
+// Returns the hex-encoded signature (used as tx ID).
+func (w *DLTWallet) SendDLT(toAddr string, amount, fee int64) (string, error) {
+	tx, err := w.SignDLT(toAddr, amount, fee)
+	if err != nil {
+		return "", err
+	}
+	if err := w.SubmitDLT(tx); err != nil {
+		return "", err
+	}
+	return tx.ID, nil
+}
+
+// DLTTxState is where a transaction is according to the node.
+type DLTTxState int
+
+const (
+	DLTTxUnknown   DLTTxState = iota // node has never heard of it (or dropped it)
+	DLTTxInMempool                   // accepted, not yet mined
+	DLTTxMined                       // included in a block
+)
+
+// TxState asks the node whether a transaction (by signature) is pending or mined.
+func (w *DLTWallet) TxState(txID string) (DLTTxState, error) {
+	resp, err := w.httpClient.Get(w.nodeURL + "/explorer/tx?hash=" + txID)
+	if err != nil {
+		return DLTTxUnknown, fmt.Errorf("node request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return DLTTxUnknown, nil
+	}
+	body, _ := io.ReadAll(resp.Body)
+	var nr nodeResponse
+	if err := json.Unmarshal(body, &nr); err != nil {
+		return DLTTxUnknown, fmt.Errorf("unreadable node response (HTTP %d)", resp.StatusCode)
+	}
+	if !nr.Success {
+		if resp.StatusCode >= 500 {
+			return DLTTxUnknown, fmt.Errorf("node error: %s", nr.Message)
+		}
+		return DLTTxUnknown, nil
+	}
+	var data struct {
+		Confirmed bool `json:"confirmed"`
+	}
+	json.Unmarshal(nr.Data, &data)
+	if data.Confirmed {
+		return DLTTxMined, nil
+	}
+	return DLTTxInMempool, nil
+}
+
+// NormalizeDLTAddress accepts a raw 40-char hex address or the dlt1-prefixed
+// 48-char checksummed form, and returns the raw lowercase hex address.
+func NormalizeDLTAddress(addr string) (string, error) {
+	addr = strings.TrimSpace(addr)
+	lower := strings.ToLower(addr)
+	if len(lower) == 48 && strings.HasPrefix(lower, "dlt1") {
+		raw, sum := lower[4:44], lower[44:48]
+		if !IsValidDLTAddress(raw) {
+			return "", fmt.Errorf("invalid DLT address")
+		}
+		h := sha256.Sum256([]byte("dlt1" + raw))
+		if hex.EncodeToString(h[:])[:4] != sum {
+			return "", fmt.Errorf("DLT address checksum doesn't match — check for a typo")
+		}
+		return raw, nil
+	}
+	if IsValidDLTAddress(lower) {
+		return lower, nil
+	}
+	return "", fmt.Errorf("invalid DLT address (expected dlt1… or 40 hex characters)")
+}
+
+// ChecksummedDLTAddress renders a raw address in dlt1 form.
+func ChecksummedDLTAddress(raw string) string {
+	h := sha256.Sum256([]byte("dlt1" + raw))
+	return "dlt1" + raw + hex.EncodeToString(h[:])[:4]
 }
 
 // FormatDLT converts base units to human-readable string.
