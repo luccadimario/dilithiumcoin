@@ -44,6 +44,14 @@ Download the appropriate binary for your platform from the [Releases](../../rele
 | Linux (ARM64) | `dilithium-linux-arm64` | `dilithium-cli-linux-arm64` | `dilithium-miner-linux-arm64` | `dilithium-cpu-gpu-miner-linux-arm64` |
 | Windows (x64) | `dilithium-windows-amd64.exe` | `dilithium-cli-windows-amd64.exe` | `dilithium-miner-windows-amd64.exe` | `dilithium-cpu-gpu-miner-windows-amd64.exe` |
 
+Put the node, CLI and miner in the same folder (the miner starts the node it finds next to it). On macOS/Linux, make them runnable and give them the short names used below:
+
+```bash
+chmod +x dilithium-*
+for f in dilithium-*-*64; do mv "$f" "${f%-*-*}"; done
+xattr -d com.apple.quarantine dilithium*   # macOS only
+```
+
 ### Miners
 
 | Miner | Language | Description |
@@ -113,7 +121,7 @@ See [GPU Miner README](cmd/dilithium-gpu-miner/README.md) or [CPU/GPU Miner READ
 ### Send a Transaction
 
 ```bash
-./dilithium-cli send --to RECIPIENT_ADDRESS --amount 10
+./dilithium-cli send RECIPIENT_ADDRESS 10
 ```
 
 ## Node Flags
@@ -141,7 +149,7 @@ dilithium-cli wallet create                Create a new wallet
 dilithium-cli wallet info                  Display wallet information
 dilithium-cli address                      Show wallet address
 dilithium-cli balance                      Check wallet balance
-dilithium-cli send --to <addr> --amount N  Send DLT to an address
+dilithium-cli send <addr> <amount>         Send DLT to an address
 dilithium-cli tx sign [flags]              Sign a transaction
 ```
 
