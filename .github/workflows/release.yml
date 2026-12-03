@@ -77,6 +77,9 @@ jobs:
             cd ../..
           done
 
+      - name: Bundle per platform (node + CLI + miners in one download)
+        run: scripts/make-bundles.sh dist "${{ steps.version.outputs.VERSION }}"
+
       - name: Generate checksums
         run: |
           cd dist
@@ -250,6 +253,25 @@ jobs:
           body: |
             ## Dilithium ${{ github.ref_name }}
 
+            ### Start here: one download per platform
+
+            Each bundle unpacks to a folder with the node, CLI and miners, ready to run.
+
+            | Platform | Download |
+            |----------|----------|
+            | macOS (Apple Silicon) | `dilithium-<version>-macos-arm64.tar.gz` |
+            | macOS (Intel) | `dilithium-<version>-macos-amd64.tar.gz` |
+            | Linux x86_64 | `dilithium-<version>-linux-amd64.tar.gz` |
+            | Linux ARM64 (Raspberry Pi) | `dilithium-<version>-linux-arm64.tar.gz` |
+            | Windows x86_64 | `dilithium-<version>-windows-amd64.zip` |
+
+            ```bash
+            tar xzf dilithium-*-macos-arm64.tar.gz && cd dilithium-*-macos-arm64
+            xattr -dr com.apple.quarantine .     # macOS only, once
+            ./dilithium-cli init                 # new wallet; write down the 24 words
+            ./dilithium-miner --miner <your-address> --threads 4
+            ```
+
             ### Desktop Wallet (GUI)
 
             | macOS | Windows | Linux x86_64 |
@@ -258,7 +280,10 @@ jobs:
 
             > **Wallet** works standalone — no node required. It connects to the public Dilithium network automatically.
 
-            ### CLI Binaries (Node / CLI / Miner / CPU-GPU Miner)
+            ### Individual binaries (Node / CLI / Miner / CPU-GPU Miner)
+
+            The same programs as separate files, for scripts or if you only need one.
+            To use them with the commands above, rename them to the short names (e.g. `dilithium-darwin-arm64` to `dilithium`) and keep the miner next to the node.
 
             | Platform | Node | CLI | Miner | CPU/GPU Miner |
             |----------|------|-----|-------|---------------|
@@ -272,21 +297,11 @@ jobs:
             >
             > **CPU/GPU Miner (Go)**: Pre-built binaries run in CPU mode. For NVIDIA GPU acceleration (~100x speedup), build locally with CUDA: `cd cmd/dilithium-cpu-gpu-miner && make gpu SM=86`
 
-            ### Quick Start
+            ### Running node and miner separately
 
             ```bash
-            # Make binaries executable (macOS/Linux)
-            chmod +x dilithium*
-
-            # Create a wallet
-            ./dilithium-cli wallet create
-
-            # Start mining (auto-starts an embedded node)
-            ./dilithium-miner --miner <your-address>
-
-            # Or run node and miner separately
-            ./dilithium --port 5001 --api-port 8001
-            ./dilithium-miner --node http://localhost:8001 --miner <your-address>
+            ./dilithium --port 1701 --api-port 8001
+            ./dilithium-miner --node http://localhost:8001 --miner <your-address> --no-node
             ```
 
             ### Verify Downloads

@@ -34,7 +34,25 @@ Dilithium is one of the first blockchains with **native post-quantum cryptograph
 
 ### Download
 
-Download the appropriate binary for your platform from the [Releases](../../releases) page.
+Get the bundle for your platform from the [latest release](../../releases/latest). It unpacks to a folder with the node, CLI and miners, ready to run:
+
+| Platform | Bundle |
+|----------|--------|
+| macOS (Apple Silicon) | `dilithium-<version>-macos-arm64.tar.gz` |
+| macOS (Intel) | `dilithium-<version>-macos-amd64.tar.gz` |
+| Linux (x64) | `dilithium-<version>-linux-amd64.tar.gz` |
+| Linux (ARM64, Raspberry Pi) | `dilithium-<version>-linux-arm64.tar.gz` |
+| Windows (x64) | `dilithium-<version>-windows-amd64.zip` |
+
+```bash
+tar xzf dilithium-*-macos-arm64.tar.gz && cd dilithium-*-macos-arm64
+xattr -dr com.apple.quarantine .   # macOS only, once
+```
+
+<details>
+<summary>Individual binaries</summary>
+
+Every program is also published on its own, for scripts or if you only need one:
 
 | Platform | Node | CLI | Miner | CPU/GPU Miner |
 |----------|------|-----|-------|---------------|
@@ -44,13 +62,15 @@ Download the appropriate binary for your platform from the [Releases](../../rele
 | Linux (ARM64) | `dilithium-linux-arm64` | `dilithium-cli-linux-arm64` | `dilithium-miner-linux-arm64` | `dilithium-cpu-gpu-miner-linux-arm64` |
 | Windows (x64) | `dilithium-windows-amd64.exe` | `dilithium-cli-windows-amd64.exe` | `dilithium-miner-windows-amd64.exe` | `dilithium-cpu-gpu-miner-windows-amd64.exe` |
 
-Put the node, CLI and miner in the same folder (the miner starts the node it finds next to it). On macOS/Linux, make them runnable and give them the short names used below:
+To use them with the commands below, keep the miner in the same folder as the node and give them the short names:
 
 ```bash
 chmod +x dilithium-*
 for f in dilithium-*-*64; do mv "$f" "${f%-*-*}"; done
 xattr -d com.apple.quarantine dilithium*   # macOS only
 ```
+
+</details>
 
 ### Miners
 
