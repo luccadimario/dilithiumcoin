@@ -183,7 +183,7 @@ jobs:
           path: dist/Dilithium-*-Windows*.exe
 
   gui-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -201,7 +201,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
 
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
@@ -210,7 +210,7 @@ jobs:
         run: |
           mkdir -p dist
           cd cmd/dilithium-wallet/frontend && npm install && cd ../../..
-          cd cmd/dilithium-wallet && wails build && cd ../..
+          cd cmd/dilithium-wallet && wails build -tags webkit2_41 && cd ../..
           cp cmd/dilithium-wallet/build/bin/dilithium-wallet dist/Dilithium-Wallet-Linux-amd64
           chmod +x dist/Dilithium-Wallet-Linux-amd64
 
@@ -221,8 +221,11 @@ jobs:
           path: dist/Dilithium-Wallet-Linux-amd64
 
   # ── Collect all artifacts and publish GitHub Release ──
+  # The desktop wallets are optional: if one fails, the release still ships
+  # with the node, CLI, miners and bundles (and whichever wallets built).
   publish:
     needs: [release, gui-macos, gui-windows, gui-linux]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
@@ -234,9 +237,9 @@ jobs:
         run: |
           mkdir -p dist
           cp artifacts/core-binaries/* dist/
-          cp artifacts/gui-macos/* dist/
-          cp artifacts/gui-windows/* dist/
-          cp artifacts/gui-linux/* dist/
+          for gui in gui-macos gui-windows gui-linux; do
+            if [ -d "artifacts/$gui" ]; then cp "artifacts/$gui"/* dist/; else echo "::warning::$gui did not build; releasing without it"; fi
+          done
 
           # Regenerate checksums with all files
           cd dist
@@ -259,14 +262,14 @@ jobs:
 
             | Platform | Download |
             |----------|----------|
-            | macOS (Apple Silicon) | `dilithium-<version>-macos-arm64.tar.gz` |
-            | macOS (Intel) | `dilithium-<version>-macos-amd64.tar.gz` |
-            | Linux x86_64 | `dilithium-<version>-linux-amd64.tar.gz` |
-            | Linux ARM64 (Raspberry Pi) | `dilithium-<version>-linux-arm64.tar.gz` |
-            | Windows x86_64 | `dilithium-<version>-windows-amd64.zip` |
+            | macOS (Apple Silicon) | `dilithium-macos-arm64.tar.gz` |
+            | macOS (Intel) | `dilithium-macos-amd64.tar.gz` |
+            | Linux x86_64 | `dilithium-linux-amd64.tar.gz` |
+            | Linux ARM64 (Raspberry Pi) | `dilithium-linux-arm64.tar.gz` |
+            | Windows x86_64 | `dilithium-windows-amd64.zip` |
 
             ```bash
-            tar xzf dilithium-*-macos-arm64.tar.gz && cd dilithium-*-macos-arm64
+            tar xzf dilithium-macos-arm64.tar.gz && cd dilithium-macos-arm64
             xattr -dr com.apple.quarantine .     # macOS only, once
             ./dilithium-cli init                 # new wallet; write down the 24 words
             ./dilithium-miner --miner <your-address> --threads 4

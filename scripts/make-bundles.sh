@@ -2,8 +2,11 @@
 # Package the per-platform release binaries in DIST into one download per
 # platform, with short names and a quick-start note:
 #
-#   dilithium-<version>-macos-arm64.tar.gz   (macOS, Linux: tar.gz)
-#   dilithium-<version>-windows-amd64.zip    (Windows: zip)
+#   dilithium-macos-arm64.tar.gz   (macOS, Linux: tar.gz)
+#   dilithium-windows-amd64.zip    (Windows: zip)
+#
+# Names carry no version so .../releases/latest/download/<name> always
+# serves the newest bundle; the version is in README.txt and `--version`.
 #
 # Each extracts to a folder holding dilithium (the node), dilithium-cli,
 # dilithium-miner and dilithium-cpu-gpu-miner. The miner starts the node it
@@ -26,7 +29,7 @@ for platform in "${platforms[@]}"; do
   IFS=/ read -r goos goarch <<<"$platform"
   label="${goos/darwin/macos}-${goarch}"
   ext=""; [ "$goos" = windows ] && ext=".exe"
-  folder="dilithium-${VERSION}-${label}"
+  folder="dilithium-${label}"
   dir="$STAGE/$folder"
   mkdir -p "$dir"
 

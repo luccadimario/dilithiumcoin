@@ -38,14 +38,14 @@ Get the bundle for your platform from the [latest release](../../releases/latest
 
 | Platform | Bundle |
 |----------|--------|
-| macOS (Apple Silicon) | `dilithium-<version>-macos-arm64.tar.gz` |
-| macOS (Intel) | `dilithium-<version>-macos-amd64.tar.gz` |
-| Linux (x64) | `dilithium-<version>-linux-amd64.tar.gz` |
-| Linux (ARM64, Raspberry Pi) | `dilithium-<version>-linux-arm64.tar.gz` |
-| Windows (x64) | `dilithium-<version>-windows-amd64.zip` |
+| macOS (Apple Silicon) | [`dilithium-macos-arm64.tar.gz`](../../releases/latest/download/dilithium-macos-arm64.tar.gz) |
+| macOS (Intel) | [`dilithium-macos-amd64.tar.gz`](../../releases/latest/download/dilithium-macos-amd64.tar.gz) |
+| Linux (x64) | [`dilithium-linux-amd64.tar.gz`](../../releases/latest/download/dilithium-linux-amd64.tar.gz) |
+| Linux (ARM64, Raspberry Pi) | [`dilithium-linux-arm64.tar.gz`](../../releases/latest/download/dilithium-linux-arm64.tar.gz) |
+| Windows (x64) | [`dilithium-windows-amd64.zip`](../../releases/latest/download/dilithium-windows-amd64.zip) |
 
 ```bash
-tar xzf dilithium-*-macos-arm64.tar.gz && cd dilithium-*-macos-arm64
+tar xzf dilithium-macos-arm64.tar.gz && cd dilithium-macos-arm64
 xattr -dr com.apple.quarantine .   # macOS only, once
 ```
 
