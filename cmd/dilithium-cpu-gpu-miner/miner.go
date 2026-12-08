@@ -49,11 +49,11 @@ type Miner struct {
 	batchSize uint64
 
 	// Stats
-	blocksMined  atomic.Int64
-	totalHashes  atomic.Int64
-	liveHashes   atomic.Int64 // current round in-progress hash count (for stats display)
-	earnings     atomic.Int64
-	startTime    time.Time
+	blocksMined atomic.Int64
+	totalHashes atomic.Int64
+	liveHashes  atomic.Int64 // current round in-progress hash count (for stats display)
+	earnings    atomic.Int64
+	startTime   time.Time
 
 	// Node mode
 	embeddedNode bool // true when miner started its own node
@@ -328,9 +328,16 @@ func (m *Miner) constructBlock(template *BlockTemplate, pendingTxs []*Transactio
 	txs = append(txs, coinbase)
 	txs = append(txs, pendingTxs...)
 
+	// Use the node's work timestamp: from v5 the required difficulty depends
+	// on it (it drops while the chain is stalled).
+	blockTime := time.Now().Unix()
+	if template.WorkTimestamp > 0 {
+		blockTime = template.WorkTimestamp
+	}
+
 	return &Block{
 		Index:          template.Index,
-		Timestamp:      time.Now().Unix(),
+		Timestamp:      blockTime,
 		Transactions:   txs,
 		MerkleRoot:     computeMerkleRoot(txs),
 		PreviousHash:   template.PreviousHash,
@@ -443,8 +450,7 @@ func (m *Miner) mineWithWorkers(prefix, suffix []byte, diffBits int, templateHei
 
 			case <-ticker.C:
 				currentHeight, err := m.client.GetCurrentHeight()
-				if err == nil && currentHeight > templateHeight {
-					fmt.Printf("[~] Chain advanced to %d, restarting with new work...\n", currentHeight)
+				if stale(err, currentHeight, templateHeight, startTime) {
 					cancel()
 					m.liveHashes.Store(0)
 					m.totalHashes.Add(worker.HashCount.Load())
@@ -516,8 +522,7 @@ func (m *Miner) mineWithWorkers(prefix, suffix []byte, diffBits int, templateHei
 		case <-ticker.C:
 			// Check if chain has advanced (stale work detection)
 			currentHeight, err := m.client.GetCurrentHeight()
-			if err == nil && currentHeight > templateHeight {
-				fmt.Printf("[~] Chain advanced to %d, restarting with new work...\n", currentHeight)
+			if stale(err, currentHeight, templateHeight, startTime) {
 				cancel()
 				workerWg.Wait()
 				m.liveHashes.Store(0)
@@ -585,4 +590,18 @@ func (m *Miner) sleep(d time.Duration) {
 	case <-time.After(d):
 	case <-m.stopCh:
 	}
+}
+
+// workRefresh is how often the miner fetches fresh work while searching, so a
+// falling (stalled-chain) difficulty and new transactions reach it.
+const workRefresh = 60 * time.Second
+
+// stale reports whether the current work should be replaced: the chain moved
+// on, or the work is older than workRefresh.
+func stale(err error, currentHeight, templateHeight int64, started time.Time) bool {
+	if err == nil && currentHeight > templateHeight {
+		fmt.Printf("[~] Chain advanced to %d, restarting with new work...\n", currentHeight)
+		return true
+	}
+	return time.Since(started) > workRefresh
 }

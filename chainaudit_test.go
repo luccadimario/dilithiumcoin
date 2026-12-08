@@ -226,3 +226,48 @@ func countPositive(m map[string]int64) int {
 	}
 	return n
 }
+
+// TestV5ReplayRecent replays the most recent blocks as if the v5 fork had
+// been active and checks that, wherever stall decay would not apply (gap of
+// 10 minutes or less), v5 demands exactly the difficulty each block carried.
+func TestV5ReplayRecent(t *testing.T) {
+	dir := os.Getenv("CHAIN_DIR")
+	if dir == "" {
+		t.Skip("set CHAIN_DIR")
+	}
+	store, err := NewChainStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	devnull, _ := os.Open(os.DevNull)
+	os.Stdout = devnull
+	blocks, err := store.LoadChain()
+	os.Stdout = stdout
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := ForkV5Height
+	defer func() { ForkV5Height = orig }()
+	tip := int64(len(blocks))
+	ForkV5Height = tip - 3000
+
+	cache := map[string]int{}
+	checked, decayed, mismatched := 0, 0, 0
+	for h := ForkV5Height; h < tip; h++ {
+		b := blocks[h]
+		if b.Timestamp-blocks[h-1].Timestamp > StallDecayStart {
+			decayed++
+			continue
+		}
+		checked++
+		if want := v5RequiredBits(blocks[:h], b.Timestamp, cache); want != b.DifficultyBits {
+			mismatched++
+			if mismatched <= 10 {
+				t.Errorf("block %d: carries %d bits, v5 requires %d", h, b.DifficultyBits, want)
+			}
+		}
+	}
+	t.Logf("v5 replay of blocks %d-%d: %d checked, %d skipped (gap > 10 min), %d mismatched",
+		ForkV5Height, tip-1, checked, decayed, mismatched)
+}

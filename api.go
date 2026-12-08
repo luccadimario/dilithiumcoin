@@ -218,6 +218,8 @@ func (n *Node) handleStatus(w http.ResponseWriter, r *http.Request) {
 	minerAddr := n.MinerAddress
 	n.miningMutex.Unlock()
 
+	workHeight, workHash, workTime, workBits := n.Blockchain.MiningWork()
+
 	respondJSON(w, http.StatusOK, APIResponse{
 		Success: true,
 		Message: "Node status",
@@ -225,7 +227,7 @@ func (n *Node) handleStatus(w http.ResponseWriter, r *http.Request) {
 			"version":              Version,
 			"protocol":             ProtocolVersion,
 			"address":              n.Address,
-			"blockchain_height":    n.Blockchain.GetBlockCount(),
+			"blockchain_height":    workHeight,
 			"pending_transactions": n.Blockchain.GetPendingCount(),
 			"peers": map[string]interface{}{
 				"total":    peersCount,
@@ -237,9 +239,10 @@ func (n *Node) handleStatus(w http.ResponseWriter, r *http.Request) {
 				"active":   isMining,
 				"address":  minerAddr,
 			},
-			"difficulty":            n.Blockchain.GetCurrentDifficulty(),
-			"difficulty_bits":       n.Blockchain.GetCurrentDifficultyBits(),
-			"last_block_hash":       n.Blockchain.GetLastBlock().Hash,
+			"difficulty":            difficultyBitsToHexDigits(workBits),
+			"difficulty_bits":       workBits,
+			"work_timestamp":        workTime, // mine with this timestamp: from v5 the difficulty depends on it
+			"last_block_hash":       workHash,
 			"min_transaction_fee":   MinTransactionFee,
 			"valid":                 true, // removed per-request full chain validation (use /chain/validate for on-demand check)
 			"uptime":                time.Now().Unix(),
@@ -517,7 +520,7 @@ func (n *Node) handleBlockSubmit(w http.ResponseWriter, r *http.Request) {
 	n.Blockchain.mutex.Lock()
 
 	// Verify difficulty matches expected (bit-based or legacy)
-	expectedBits := n.Blockchain.GetCurrentDifficultyBitsLocked()
+	expectedBits := n.Blockchain.RequiredBitsLocked(block.Timestamp)
 	expectedHex := difficultyBitsToHexDigits(expectedBits)
 
 	// All blocks must meet bit-based PoW target regardless of version
@@ -564,7 +567,7 @@ func (n *Node) handleBlockSubmit(w http.ResponseWriter, r *http.Request) {
 
 	// Validate block timestamp (shannon #12)
 	now := time.Now().Unix()
-	maxFutureTime := now + 2*60*60 // 2 hours in the future
+	maxFutureTime := now + maxFutureDrift(block.Index) // 2 h; 5 min from v5
 	if block.Timestamp > maxFutureTime {
 		n.Blockchain.mutex.Unlock()
 		respondError(w, http.StatusBadRequest, "Block timestamp too far in the future")

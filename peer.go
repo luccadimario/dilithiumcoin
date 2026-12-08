@@ -1226,7 +1226,7 @@ func (pm *PeerManager) handleBlocks(peer *Peer, msg *BlocksMsg) {
 		// Validate difficulty
 		// During sync, difficulty mismatch indicates a fork (different LWMA window),
 		// NOT a malicious peer. Only penalize if block doesn't meet its OWN PoW target.
-		expectedBits := bc.GetCurrentDifficultyBitsLocked()
+		expectedBits := bc.RequiredBitsLocked(block.Timestamp)
 		blockBits := block.DifficultyBits
 		if blockBits == 0 {
 			blockBits = hexDigitsToDifficultyBits(block.Difficulty)
@@ -1249,7 +1249,7 @@ func (pm *PeerManager) handleBlocks(peer *Peer, msg *BlocksMsg) {
 
 		// Validate timestamp
 		now := time.Now().Unix()
-		if block.Timestamp > now+2*60*60 {
+		if block.Timestamp > now+maxFutureDrift(block.Index) {
 			fmt.Printf("Batch block #%d timestamp too far in future - stopping batch\n", block.Index)
 			peer.AddMisbehavior(PenaltyInvalidBlock, fmt.Sprintf("batch block #%d future timestamp", block.Index))
 			break
@@ -1457,6 +1457,18 @@ func (pm *PeerManager) attemptReorg(peer *Peer, peerBlocks []*Block) {
 			fmt.Printf("[reorg] Peer block #%d claims %d bits but hash doesn't meet it — aborting reorg\n",
 				block.Index, blockBits)
 			peer.AddMisbehavior(PenaltyInvalidBlock, "reorg block PoW doesn't meet stated difficulty")
+			bc.mutex.Unlock()
+			peer.mutex.Lock()
+			peer.syncInProgress = false
+			peer.mutex.Unlock()
+			return
+		}
+
+		// v5: exact difficulty from the candidate chain, timestamp window,
+		// no dlt1 coinbase (before v5 reorgs only checked the claimed PoW)
+		if err := CheckV5Block(tempChain, block, bc.v5Cache(), time.Now().Unix()); err != nil {
+			fmt.Printf("[reorg] Peer block #%d fails v5 rules: %v — aborting reorg\n", block.Index, err)
+			peer.AddMisbehavior(PenaltyInvalidBlock, "reorg block breaks v5 rules")
 			bc.mutex.Unlock()
 			peer.mutex.Lock()
 			peer.syncInProgress = false
@@ -1727,8 +1739,9 @@ func getSubnet(ip string) string {
 	if v4 := parsed.To4(); v4 != nil {
 		return fmt.Sprintf("%d.%d", v4[0], v4[1])
 	}
-	// IPv6: use first 4 bytes
-	return parsed.String()[:9]
+	// IPv6: group by the first 4 bytes (/32). Slicing the string form, as
+	// before, panicked on short addresses such as "::1" or "2a01::1".
+	return fmt.Sprintf("%02x%02x:%02x%02x::/32", parsed[0], parsed[1], parsed[2], parsed[3])
 }
 
 // ============================================================================

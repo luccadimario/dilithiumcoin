@@ -89,8 +89,13 @@ type Miner struct {
 	totalHashes int64
 	earnings    int64
 	curBits     int64 // difficulty bits of the block being mined
+	lastIndex   int64 // last block/difficulty announced (mining loop only)
+	lastBits    int
 	startTime   time.Time
 }
+
+// workRefresh is how often the miner fetches fresh work while searching.
+const workRefresh = 60 * time.Second
 
 // BlockTemplate holds the data needed to mine a block
 type BlockTemplate struct {
@@ -100,6 +105,7 @@ type BlockTemplate struct {
 	DifficultyBits int    `json:"difficulty_bits"`
 	Height         int64  `json:"blockchain_height"`
 	Reward         int64  `json:"block_reward"`
+	WorkTimestamp  int64  `json:"work_timestamp"` // from v5 the difficulty depends on the timestamp
 }
 
 // Transaction represents a transaction for block building
@@ -236,6 +242,11 @@ func (m *Miner) getWork() (*BlockTemplate, error) {
 		difficultyBits = int(db)
 	}
 
+	var workTS int64
+	if ts, ok := apiResp.Data["work_timestamp"].(float64); ok {
+		workTS = int64(ts)
+	}
+
 	lastHash, ok := apiResp.Data["last_block_hash"].(string)
 	if !ok || lastHash == "" {
 		return nil, fmt.Errorf("node did not return last_block_hash in /status")
@@ -258,6 +269,7 @@ func (m *Miner) getWork() (*BlockTemplate, error) {
 		DifficultyBits: difficultyBits,
 		Height:         height,
 		Reward:         reward,
+		WorkTimestamp:  workTS,
 	}, nil
 }
 
@@ -318,6 +330,12 @@ func getFloat(m map[string]interface{}, key string) float64 {
 
 // mineBlock performs proof of work using multiple threads
 func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*Block, bool) {
+	// Use the node's work timestamp: from v5 the required difficulty
+	// depends on it (it drops while the chain is stalled).
+	blockTime := time.Now().Unix()
+	if template.WorkTimestamp > 0 {
+		blockTime = template.WorkTimestamp
+	}
 	// Build transactions list: coinbase + pending
 	var totalFees int64
 	for _, tx := range pendingTxs {
@@ -328,7 +346,7 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 		From:      "SYSTEM",
 		To:        m.address,
 		Amount:    template.Reward + totalFees,
-		Timestamp: time.Now().Unix(),
+		Timestamp: blockTime,
 		Signature: fmt.Sprintf("coinbase-%d-%d", template.Index, time.Now().UnixNano()),
 	}
 
@@ -338,7 +356,7 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 
 	baseBlock := &Block{
 		Index:          template.Index,
-		Timestamp:      time.Now().Unix(),
+		Timestamp:      blockTime,
 		Transactions:   txs,
 		MerkleRoot:     computeMerkleRoot(txs),
 		PreviousHash:   template.PreviousHash,
@@ -347,8 +365,14 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 	}
 
 	useBits := template.DifficultyBits > 0
-	fmt.Printf(">> \"%s\" <<\n", trekQuote())
-	if useBits {
+	announce := template.Index != m.lastIndex || template.DifficultyBits != m.lastBits
+	m.lastIndex, m.lastBits = template.Index, template.DifficultyBits
+	if announce {
+		fmt.Printf(">> \"%s\" <<\n", trekQuote())
+	}
+	if !announce {
+		// same block, refreshed timestamp: nothing new to print
+	} else if useBits {
 		fmt.Printf("Mining block #%d (difficulty bits: %d, hex: %d, threads: %d)\n",
 			template.Index, template.DifficultyBits, template.Difficulty, m.threads)
 	} else {
@@ -441,6 +465,16 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 			case <-m.stopCh:
 				return
 			case <-ticker.C:
+				// Refresh work every minute so a falling (stalled-chain)
+				// difficulty and fresh transactions reach this miner.
+				if time.Since(startTime) > workRefresh {
+					select {
+					case resultCh <- nil:
+						closeCancel()
+					default:
+					}
+					return
+				}
 				if m.chainAdvanced(template.Height) {
 					fmt.Println("New block detected from network, restarting...")
 					select {

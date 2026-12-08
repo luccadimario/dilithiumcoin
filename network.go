@@ -133,7 +133,7 @@ func (n *Node) AddBlock(block *Block, peerAddr string) error {
 	}
 
 	// Difficulty mismatch with our expectation = possible fork, not cheating
-	expectedBits := n.Blockchain.GetCurrentDifficultyBitsLocked()
+	expectedBits := n.Blockchain.RequiredBitsLocked(block.Timestamp)
 	if blockBits != expectedBits {
 		fmt.Printf("Block #%d difficulty mismatch (block: %d bits, expected: %d bits) - requesting sync\n",
 			block.Index, blockBits, expectedBits)
@@ -151,7 +151,7 @@ func (n *Node) AddBlock(block *Block, peerAddr string) error {
 
 	// Validate block timestamp
 	now := time.Now().Unix()
-	if block.Timestamp > now+2*60*60 {
+	if block.Timestamp > now+maxFutureDrift(block.Index) {
 		n.Blockchain.mutex.Unlock()
 		return &BlockError{Reason: fmt.Sprintf("block #%d timestamp too far in the future", block.Index), Penalty: PenaltyInvalidBlock}
 	}
@@ -236,7 +236,7 @@ func (n *Node) handleBlockMessage(msg Message, peerAddr string) {
 	}
 
 	// Validate block difficulty matches chain rules (shannon #8)
-	expectedBits := n.Blockchain.GetCurrentDifficultyBitsLocked()
+	expectedBits := n.Blockchain.RequiredBitsLocked(block.Timestamp)
 	expectedHex := difficultyBitsToHexDigits(expectedBits)
 
 	// All blocks must meet bit-based PoW target regardless of version
@@ -262,7 +262,7 @@ func (n *Node) handleBlockMessage(msg Message, peerAddr string) {
 
 	// Validate block timestamp (shannon #12)
 	now := time.Now().Unix()
-	if block.Timestamp > now+2*60*60 {
+	if block.Timestamp > now+maxFutureDrift(block.Index) {
 		fmt.Printf("Block #%d timestamp too far in the future\n", block.Index)
 		n.Blockchain.mutex.Unlock()
 		return

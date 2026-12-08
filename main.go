@@ -47,8 +47,17 @@ func main() {
 
 	// Testnet mode: lower fork heights so all features are active from genesis
 	if flags.Testnet {
-		DataForkHeight = 0
-		MerkleRootForkHeight = 0
+		// Testnet only: rehearse the v5 fork at a chosen height. Keeps the
+		// mainnet heights of the older forks so standard miners work.
+		if v := os.Getenv("DILITHIUM_TESTNET_V5_HEIGHT"); v != "" {
+			if h, err := strconv.ParseInt(v, 10, 64); err == nil {
+				ForkV5Height = h
+				fmt.Printf("Testnet: v5 rules activate at height %d\n", h)
+			}
+		} else {
+			DataForkHeight = 0
+			MerkleRootForkHeight = 0
+		}
 	}
 
 	// Print startup banner

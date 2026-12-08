@@ -31,6 +31,7 @@ type BlockTemplate struct {
 	DifficultyBits int    `json:"difficulty_bits"`
 	Height         int64  `json:"blockchain_height"`
 	Reward         int64  `json:"block_reward"`
+	WorkTimestamp  int64  `json:"work_timestamp"` // from v5 the difficulty depends on the timestamp
 }
 
 // Transaction represents a dilithium transaction.
@@ -125,6 +126,11 @@ func (c *NodeClient) GetWork() (*BlockTemplate, error) {
 		difficultyBits = int(db)
 	}
 
+	var workTS int64
+	if ts, ok := apiResp.Data["work_timestamp"].(float64); ok {
+		workTS = int64(ts)
+	}
+
 	// Get last block hash from status (fixed: /chain is paginated!)
 	lastHash, ok := apiResp.Data["last_block_hash"].(string)
 	if !ok || lastHash == "" {
@@ -148,6 +154,7 @@ func (c *NodeClient) GetWork() (*BlockTemplate, error) {
 		DifficultyBits: difficultyBits,
 		Height:         height,
 		Reward:         reward,
+		WorkTimestamp:  workTS,
 	}, nil
 }
 

@@ -232,6 +232,7 @@ type Blockchain struct {
 	mutex               sync.RWMutex
 	lastAdjustmentHeight int   // Cache: last height we computed adjustment
 	lastAdjustmentBits   int   // Cache: result of that computation
+	v5BaseCache          map[string]int // v5: block hash -> base difficulty of the next block
 
 	// Balance cache (shannon #19) — avoids full chain scan per request
 	balanceCache       map[string]int64 // address -> balance
@@ -437,15 +438,16 @@ func (bc *Blockchain) MinePendingTransactionsWithCancel(minerAddress string, can
 	txToMine := []*Transaction{rewardTx}
 	txToMine = append(txToMine, bc.PendingTransactions...)
 
-	// Get current difficulty in bits (may have adjusted)
-	diffBits := bc.GetCurrentDifficultyBitsLocked()
+	// Difficulty for a block with this timestamp (from v5 it depends on it)
+	blockTime := bc.WorkTimestampLocked()
+	diffBits := bc.RequiredBitsLocked(blockTime)
 	diffHex := difficultyBitsToHexDigits(diffBits)
 
 	// Create new block with pending transactions
 	previousBlock := bc.Blocks[len(bc.Blocks)-1]
 	newBlock := &Block{
 		Index:          previousBlock.Index + 1,
-		Timestamp:      time.Now().Unix(),
+		Timestamp:      blockTime,
 		Transactions:   txToMine,
 		MerkleRoot:     ComputeMerkleRoot(txToMine),
 		PreviousHash:   previousBlock.Hash,
@@ -650,6 +652,14 @@ func (bc *Blockchain) GetCurrentDifficultyBitsLocked() int {
 	// Use cached result if we already calculated for this height
 	if bc.lastAdjustmentHeight == height {
 		return bc.lastAdjustmentBits
+	}
+
+	// v5: computed from the chain alone (undecayed base; see RequiredBitsLocked)
+	if isV5(int64(height)) {
+		bits := v5BaseBits(bc.Blocks, bc.v5Cache())
+		bc.DifficultyBits = bits
+		bc.Difficulty = difficultyBitsToHexDigits(bits)
+		return bits
 	}
 
 	// Before fork: use legacy 50-block adjustment
@@ -866,6 +876,13 @@ func (bc *Blockchain) calculateNewDifficultyBits() int {
 // If we're pre-fork, uses the legacy algorithm. Post-fork, uses LWMA.
 func (bc *Blockchain) recalcDifficultyFromChain() {
 	height := len(bc.Blocks)
+
+	if isV5(int64(height)) {
+		bc.lastAdjustmentHeight = -1
+		bc.DifficultyBits = v5BaseBits(bc.Blocks, bc.v5Cache())
+		bc.Difficulty = difficultyBitsToHexDigits(bc.DifficultyBits)
+		return
+	}
 
 	// Find the most recent block with DifficultyBits set as anchor
 	anchorBits := 0
@@ -1496,15 +1513,16 @@ func (bc *Blockchain) ensureBalanceCache() {
 
 	bc.balanceCache = make(map[string]int64)
 	bc.totalTxCache = 0
+	next := int64(height) // balances as the next block will see them (v5: dlt1 merged)
 	for _, block := range bc.Blocks {
 		for _, tx := range block.Transactions {
 			bc.totalTxCache++
 			if tx.To != "" {
-				bc.balanceCache[tx.To] += tx.Amount
+				bc.balanceCache[creditKey(tx.To, next)] += tx.Amount
 			}
 			if tx.From != "" && tx.From != "SYSTEM" {
 				// Sender pays amount + fee
-				bc.balanceCache[tx.From] -= (tx.Amount + tx.Fee)
+				bc.balanceCache[creditKey(tx.From, next)] -= (tx.Amount + tx.Fee)
 			} else if tx.From != "" {
 				// SYSTEM (coinbase) — just debit Amount (fee is 0)
 				bc.balanceCache[tx.From] -= tx.Amount
@@ -1529,10 +1547,11 @@ func (bc *Blockchain) GetAddressInfo(address string) (balance, received, sent in
 	bc.mutex.RLock()
 	defer bc.mutex.RUnlock()
 
+	next := int64(len(bc.Blocks))
 	for _, block := range bc.Blocks {
 		for _, tx := range block.Transactions {
 			isRelevant := false
-			if tx.To == address {
+			if tx.To == address || creditKey(tx.To, next) == address {
 				balance += tx.Amount
 				received += tx.Amount
 				isRelevant = true
@@ -1610,10 +1629,10 @@ func (bc *Blockchain) ValidateBlockTransactions(block *Block, previousBlocks []*
 	for _, b := range previousBlocks {
 		for _, tx := range b.Transactions {
 			if tx.To != "" {
-				balances[tx.To] += tx.Amount
+				balances[creditKey(tx.To, block.Index)] += tx.Amount
 			}
 			if tx.From != "" && tx.From != "SYSTEM" {
-				balances[tx.From] -= (tx.Amount + tx.Fee)
+				balances[creditKey(tx.From, block.Index)] -= (tx.Amount + tx.Fee)
 				minedSigs[tx.Signature] = true
 			}
 		}
@@ -1628,6 +1647,11 @@ func (bc *Blockchain) ValidateBlockTransactions(block *Block, previousBlocks []*
 	}
 	if coinbaseCount != 1 {
 		return fmt.Errorf("block %d must have exactly 1 coinbase transaction, has %d", block.Index, coinbaseCount)
+	}
+	if isV5(block.Index) {
+		if addr, bad := coinbaseToChecksummed(block); bad {
+			return fmt.Errorf("block %d coinbase pays the dlt1 form %s; use the raw address", block.Index, addr)
+		}
 	}
 
 	// Sum fees from non-coinbase transactions

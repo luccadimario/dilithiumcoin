@@ -934,3 +934,15 @@ func TestRateLimitThresholdIsGenerous(t *testing.T) {
 		t.Errorf("expected RateLimitThreshold 1000, got %d", config.RateLimitThreshold)
 	}
 }
+
+func TestGetSubnetShortIPv6(t *testing.T) {
+	for _, ip := range []string{"::1", "2a01::1", "fe80::1", "2001:db8:1234:5678::1", "1.2.3.4", "not-an-ip"} {
+		_ = getSubnet(ip) // must not panic
+	}
+	if getSubnet("2001:db8:1234:5678::1") != getSubnet("2001:db8:ffff::2") {
+		t.Error("same /32 should give the same subnet")
+	}
+	if getSubnet("10.1.2.3") != "10.1" {
+		t.Error("IPv4 /16 changed")
+	}
+}

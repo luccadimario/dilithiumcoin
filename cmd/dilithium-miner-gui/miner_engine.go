@@ -30,12 +30,17 @@ type blockTemplate struct {
 	DifficultyBits int
 	Height         int64
 	Reward         int64
+	WorkTimestamp  int64 // from v5 the difficulty depends on the block timestamp
 }
 
+// transaction must match the node's JSON exactly (field order included):
+// pending transactions are re-serialized for the Merkle root.
 type transaction struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
 	Amount    int64  `json:"amount"`
+	Fee       int64  `json:"fee,omitempty"`
+	Data      string `json:"data,omitempty"`
 	Timestamp int64  `json:"timestamp"`
 	Signature string `json:"signature"`
 	PublicKey string `json:"public_key,omitempty"`
@@ -135,11 +140,21 @@ func (m *miner) miningLoop() {
 }
 
 func (m *miner) mineBlock(template *blockTemplate, pendingTxs []*transaction) (*block, bool) {
+	blockTime := time.Now().Unix()
+	if template.WorkTimestamp > 0 {
+		blockTime = template.WorkTimestamp
+	}
+	// The coinbase must pay the reward plus the fees of included transactions,
+	// or nodes reject the block.
+	var fees int64
+	for _, tx := range pendingTxs {
+		fees += tx.Fee
+	}
 	coinbase := &transaction{
 		From:      "SYSTEM",
 		To:        m.address,
-		Amount:    template.Reward,
-		Timestamp: time.Now().Unix(),
+		Amount:    template.Reward + fees,
+		Timestamp: blockTime,
 		Signature: fmt.Sprintf("coinbase-%d-%d", template.Index, time.Now().UnixNano()),
 	}
 
@@ -149,7 +164,7 @@ func (m *miner) mineBlock(template *blockTemplate, pendingTxs []*transaction) (*
 
 	baseBlock := &block{
 		Index:          template.Index,
-		Timestamp:      time.Now().Unix(),
+		Timestamp:      blockTime,
 		Transactions:   txs,
 		MerkleRoot:     computeMerkleRoot(txs),
 		PreviousHash:   template.PreviousHash,
@@ -177,7 +192,7 @@ func (m *miner) mineBlock(template *blockTemplate, pendingTxs []*transaction) (*
 				Index: baseBlock.Index, Timestamp: baseBlock.Timestamp,
 				Transactions: baseBlock.Transactions, MerkleRoot: baseBlock.MerkleRoot,
 				PreviousHash: baseBlock.PreviousHash,
-				Difficulty: baseBlock.Difficulty, DifficultyBits: baseBlock.DifficultyBits,
+				Difficulty:   baseBlock.Difficulty, DifficultyBits: baseBlock.DifficultyBits,
 			}
 
 			for {
@@ -218,6 +233,7 @@ func (m *miner) mineBlock(template *blockTemplate, pendingTxs []*transaction) (*
 	}
 
 	// Chain-advanced checker
+	started := time.Now()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -230,7 +246,9 @@ func (m *miner) mineBlock(template *blockTemplate, pendingTxs []*transaction) (*
 			case <-m.stopCh:
 				return
 			case <-ticker.C:
-				if chainAdvanced(m.nodeURL, template.Height) {
+				// Refresh work every minute (falling difficulty while the
+				// chain is stalled, new transactions).
+				if time.Since(started) > 60*time.Second || chainAdvanced(m.nodeURL, template.Height) {
 					m.log("New block from network, restarting...", "info")
 					select {
 					case resultCh <- nil:
@@ -296,6 +314,7 @@ func getWork(nodeURL string) (*blockTemplate, error) {
 		Index: height, PreviousHash: lastHash,
 		Difficulty: difficulty, DifficultyBits: diffBits,
 		Height: height, Reward: reward,
+		WorkTimestamp: int64(getFloat(d, "work_timestamp")),
 	}, nil
 }
 
@@ -327,6 +346,8 @@ func getPendingTransactions(nodeURL string) []*transaction {
 			From:      getString(tm, "from"),
 			To:        getString(tm, "to"),
 			Amount:    int64(getFloat(tm, "amount")),
+			Fee:       int64(getFloat(tm, "fee")),
+			Data:      getString(tm, "data"),
 			Timestamp: int64(getFloat(tm, "timestamp")),
 			Signature: getString(tm, "signature"),
 			PublicKey: getString(tm, "public_key"),
