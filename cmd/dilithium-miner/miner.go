@@ -78,17 +78,18 @@ func FormatDLT(amount int64) string {
 
 // Miner handles the mining loop
 type Miner struct {
-	nodeURL    string
-	address    string
-	threads    int
-	stopCh     chan struct{}
-	wg         sync.WaitGroup
+	nodeURL string
+	address string
+	threads int
+	stopCh  chan struct{}
+	wg      sync.WaitGroup
 
 	// Stats
-	blocksMined  int64
-	totalHashes  int64
-	earnings     int64
-	startTime    time.Time
+	blocksMined int64
+	totalHashes int64
+	earnings    int64
+	curBits     int64 // difficulty bits of the block being mined
+	startTime   time.Time
 }
 
 // BlockTemplate holds the data needed to mine a block
@@ -153,8 +154,9 @@ func NewMiner(nodeURL, address string, threads int) *Miner {
 // Start begins the mining loop
 func (m *Miner) Start() {
 	m.startTime = time.Now()
-	m.wg.Add(1)
+	m.wg.Add(2)
 	go m.miningLoop()
+	go m.reportLoop()
 }
 
 // Stop halts the miner
@@ -356,6 +358,8 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 
 	hashPrefix := strings.Repeat("0", template.Difficulty)
 	startTime := time.Now()
+	startHashes := atomic.LoadInt64(&m.totalHashes)
+	atomic.StoreInt64(&m.curBits, int64(template.DifficultyBits))
 
 	resultCh := make(chan *Block, 1)
 	cancelCh := make(chan struct{})
@@ -396,6 +400,10 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 				threadBlock.Nonce = nonce
 				hash := calculateBlockHash(threadBlock)
 				localHashes++
+				if localHashes == 1<<16 { // publish progress for the hashrate report
+					atomic.AddInt64(&m.totalHashes, localHashes)
+					localHashes = 0
+				}
 
 				var meets bool
 				if useBits {
@@ -464,7 +472,8 @@ func (m *Miner) mineBlock(template *BlockTemplate, pendingTxs []*Transaction) (*
 	}
 
 	elapsed := time.Since(startTime).Seconds()
-	totalH := atomic.LoadInt64(&m.totalHashes)
+	// Hashes for this block only: totalHashes is cumulative since start.
+	totalH := atomic.LoadInt64(&m.totalHashes) - startHashes
 	if elapsed > 0 {
 		hashrate := float64(totalH) / elapsed
 		fmt.Printf("Found valid hash (%.0f H/s across %d threads)\n", hashrate, m.threads)

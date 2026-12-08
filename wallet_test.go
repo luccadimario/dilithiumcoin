@@ -195,3 +195,16 @@ func TestNormalizeAddressSystem(t *testing.T) {
 		t.Fatalf("expected SYSTEM, got %s", normalized)
 	}
 }
+
+func TestCoinbaseToChecksummed(t *testing.T) {
+	raw := "f21d6b988a1dfe7d519fddafbb1efea4bf234cb4"
+	mk := func(to string) *Block {
+		return &Block{Transactions: []*Transaction{{From: "SYSTEM", To: to, Amount: 50}}}
+	}
+	if _, bad := coinbaseToChecksummed(mk(raw)); bad {
+		t.Error("raw coinbase address flagged")
+	}
+	if addr, bad := coinbaseToChecksummed(mk(AddressToChecksummed(raw))); !bad || addr != AddressToChecksummed(raw) {
+		t.Error("dlt1 coinbase address not flagged")
+	}
+}

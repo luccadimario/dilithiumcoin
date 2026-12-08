@@ -406,6 +406,11 @@ func (bc *Blockchain) MinePendingTransactions(minerAddress string) *Block {
 // Returns the mined block and true if successful, nil and false if cancelled
 // NOTE: Can mine empty blocks (just coinbase reward) - this is how new coins enter circulation
 func (bc *Blockchain) MinePendingTransactionsWithCancel(minerAddress string, cancel <-chan struct{}) (*Block, bool) {
+	// Pay the raw address: a coinbase to the dlt1 form can never be spent
+	// (see coinbaseToChecksummed).
+	if raw, err := NormalizeAddress(minerAddress); err == nil {
+		minerAddress = raw
+	}
 	bc.mutex.Lock()
 
 	// Calculate block reward based on height (implements halving)

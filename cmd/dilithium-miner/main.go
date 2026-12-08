@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	AppVersion = "4.4.2"
+	AppVersion = "4.4.3"
 	AppName    = "dilithium-miner"
 )
 
@@ -63,6 +63,12 @@ func main() {
 			fmt.Println("  dilithium-miner --pool <host:port> --wallet ~/.dilithium/wallet")
 			os.Exit(1)
 		}
+		if raw, err := rewardAddress(address); err != nil {
+			fmt.Printf("Error: %v\n", err)
+			os.Exit(1)
+		} else {
+			address = raw
+		}
 
 		fmt.Printf("Mode:    Pool Worker\n")
 		fmt.Printf("Pool:    %s\n", *poolAddr)
@@ -107,6 +113,12 @@ func main() {
 		fmt.Println("  dilithium-miner --miner <address>")
 		fmt.Println("  dilithium-miner --wallet ~/.dilithium/wallet")
 		os.Exit(1)
+	}
+	if raw, err := rewardAddress(address); err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	} else {
+		address = raw
 	}
 
 	// Determine node URL: start embedded node or use provided URL

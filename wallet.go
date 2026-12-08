@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 
 	"github.com/cloudflare/circl/sign/dilithium/mode3"
 )
@@ -98,4 +99,17 @@ func VerifySignature(publicKey *mode3.PublicKey, txData string, signatureHex str
 
 	// Verify the signature
 	return mode3.Verify(publicKey, []byte(txData), signature)
+}
+
+// coinbaseToChecksummed reports whether a block's coinbase pays a
+// dlt1-prefixed address. Transfers are normalized to the raw form before
+// balances are counted, but coinbase outputs are not, so a reward paid to
+// "dlt1..." is credited to that literal string, which no key can spend from.
+func coinbaseToChecksummed(b *Block) (string, bool) {
+	for _, tx := range b.Transactions {
+		if tx.From == "SYSTEM" && len(tx.To) == 48 && strings.HasPrefix(tx.To, "dlt1") {
+			return tx.To, true
+		}
+	}
+	return "", false
 }

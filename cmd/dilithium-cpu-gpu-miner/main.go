@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var AppVersion = "4.4.2"
+var AppVersion = "4.4.3"
 
 const banner = `
   ██████╗ ██╗██╗     ██╗████████╗██╗  ██╗██╗██╗   ██╗███╗   ███╗
@@ -207,7 +207,22 @@ func main() {
 }
 
 // resolveAddress determines the miner address from flags or auto-detection.
+// resolveAddress finds the reward address and converts it to the raw form
+// (see rewardAddress). It exits on an invalid address.
 func resolveAddress(flagAddr, flagWallet string) string {
+	addr := findAddress(flagAddr, flagWallet)
+	if addr == "" {
+		return ""
+	}
+	raw, err := rewardAddress(addr)
+	if err != nil {
+		fmt.Printf("[!] Error: %v\n", err)
+		os.Exit(1)
+	}
+	return raw
+}
+
+func findAddress(flagAddr, flagWallet string) string {
 	// 1. Explicit --address flag
 	if flagAddr != "" {
 		return flagAddr

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -499,6 +500,16 @@ func (n *Node) handleBlockSubmit(w http.ResponseWriter, r *http.Request) {
 	// Verify hash is correct
 	if block.Hash != block.CalculateHash() {
 		respondError(w, http.StatusBadRequest, "Block hash does not match calculated hash")
+		return
+	}
+
+	// Refuse blocks whose reward pays the dlt1 (checksummed) address form:
+	// consensus credits the literal string, so those coins could never be
+	// spent. Peers' blocks are unaffected; this protects local miners.
+	if addr, bad := coinbaseToChecksummed(&block); bad {
+		respondError(w, http.StatusBadRequest, fmt.Sprintf(
+			"Block reward pays %s; mine to the raw 40-hex address (%s) instead, or upgrade your miner",
+			addr, strings.TrimPrefix(addr, "dlt1")[:40]))
 		return
 	}
 

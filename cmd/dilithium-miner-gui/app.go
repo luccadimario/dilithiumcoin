@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const MinerGUIVersion = "4.4.2"
+const MinerGUIVersion = "4.4.3"
 
 // MinerStatus holds current mining state for the frontend
 type MinerStatus struct {
@@ -154,6 +154,11 @@ func (a *App) StartMining() string {
 	if a.address == "" {
 		return "No miner address set"
 	}
+	raw, err := rewardAddress(a.address)
+	if err != nil {
+		return err.Error()
+	}
+	a.address = raw
 
 	// Test node connection
 	if err := checkNode(a.nodeURL); err != nil {
