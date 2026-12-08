@@ -4,6 +4,7 @@ Posts to a Discord channel when:
 
 - a node API stops answering, comes back, or falls behind;
 - no block has been found for an hour (and again when blocks resume);
+- a new block pays its reward to a `dlt1` address (those coins can't be spent; one alert per address per day);
 - someone replies in the Bitcointalk [ANN] thread;
 - once a day: height, blocks in the last 24 h, difficulty, hashrate estimate.
 

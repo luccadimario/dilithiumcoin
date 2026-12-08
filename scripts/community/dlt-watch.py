@@ -6,6 +6,8 @@ Run it every few minutes (see dlt-watch.service / dlt-watch.timer). Each run:
   * checks every node API in DLT_NODES and alerts when a node goes down or
     comes back, when no block has been found for DLT_STALL_MINUTES, and when
     the chain moves again after a stall;
+  * alerts when a new block pays its reward to a dlt1 address (unspendable);
+  * alerts when a new block pays its reward to a dlt1 address (unspendable);
   * posts any new replies in the Bitcointalk thread DLT_BT_TOPIC;
   * once a day at DLT_SUMMARY_HOUR (UTC), posts a network summary.
 
@@ -206,6 +208,41 @@ def daily_summary(state, best, url):
     post("\n".join(lines))
 
 
+def check_dlt1_rewards(state, url, tip):
+    """Alert when new blocks pay their reward to the dlt1 address form.
+
+    Rewards paid to "dlt1..." are credited to that literal string and can't
+    be spent (until the v5 fork merges them); the miner usually doesn't know.
+    One alert per address per day, with a block count.
+    """
+    last = state.get("scan_height")
+    if last is None or last > tip:
+        state["scan_height"] = tip  # first run: start from the tip
+        return
+    found = {}
+    try:
+        for h in range(last + 1, min(tip, last + 100) + 1):  # catch up gently
+            txs = get_json(f"{url}/block?index={h}")["data"].get("transactions") or []
+            for tx in txs:
+                to = tx.get("to", "")
+                if tx.get("from") == "SYSTEM" and to.startswith("dlt1") and len(to) == 48:
+                    found.setdefault(to, []).append(h)
+            state["scan_height"] = h
+            time.sleep(0.2)  # stay well under the node's read rate limit
+    finally:
+        alerted = state.setdefault("dlt1_alerted", {})
+        now = time.time()
+        for to, heights in found.items():
+            if now - alerted.get(to, 0) < 86400:
+                continue
+            alerted[to] = now
+            raw = to[4:44]
+            post(f":rotating_light: {len(heights)} new block(s) (latest #{heights[-1]:,}) paid their reward to "
+                 f"**{to}**, the dlt1 form of `{raw}`. Rewards sent to the dlt1 form can't be spent. "
+                 f"If that's your address: upgrade your miner to v4.4.3 or newer, or mine to `{raw}`. "
+                 f"https://dilithiumcoin.com/docs#mining-address")
+
+
 # --- Bitcointalk --------------------------------------------------------------
 
 HEAD_RE = re.compile(r"Title: <b>(?P<title>.*?)</b><br />\s*Post by: <b>(?P<author>.*?)</b> on <b>(?P<date>.*?)</b>\s*<hr />", re.S)
@@ -264,6 +301,8 @@ def main():
         best, url = check_network(state)
         if best is not None:
             daily_summary(state, best, url)
+            check_dlt1_rewards(state, url, best["tip"])
+            check_dlt1_rewards(state, url, best["tip"])
     except Exception as e:  # noqa: BLE001 - keep the forum check running
         print(f"network check failed: {e}", file=sys.stderr)
     try:
