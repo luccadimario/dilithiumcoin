@@ -9,7 +9,7 @@ import (
 	"sync"
 )
 
-const WalletAppVersion = "4.4.2"
+const WalletAppVersion = "4.4.3"
 
 // Default paths
 var (

@@ -272,7 +272,7 @@ jobs:
             tar xzf dilithium-macos-arm64.tar.gz && cd dilithium-macos-arm64
             xattr -dr com.apple.quarantine .     # macOS only, once
             ./dilithium-cli init                 # new wallet; write down the 24 words
-            ./dilithium-miner --miner <your-address> --threads 4
+            ./dilithium-cpu-gpu-miner --address <your-address> --threads 4
             ```
 
             ### Desktop Wallet (GUI)
@@ -304,7 +304,7 @@ jobs:
 
             ```bash
             ./dilithium --port 1701 --api-port 8001
-            ./dilithium-miner --node http://localhost:8001 --miner <your-address> --no-node
+            ./dilithium-cpu-gpu-miner --no-node --node http://localhost:8001 --address <your-address>
             ```
 
             ### Verify Downloads

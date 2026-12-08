@@ -3,7 +3,7 @@
 # Dilithium Build Script
 # Builds binaries for multiple platforms
 
-VERSION="4.4.2"
+VERSION="4.4.3"
 PROJECT_NAME="dilithium"
 
 # Parse flags

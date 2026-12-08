@@ -46,8 +46,8 @@ for platform in "${platforms[@]}"; do
     echo
     echo "  dilithium                 the node"
     echo "  dilithium-cli             wallet: create, balance, send"
-    echo "  dilithium-miner           CPU miner (starts the node in this folder)"
-    echo "  dilithium-cpu-gpu-miner   optimized CPU miner (build it with CUDA for GPU)"
+    echo "  dilithium-cpu-gpu-miner   fast CPU miner, recommended (starts the node in this folder)"
+    echo "  dilithium-miner           simple reference CPU miner (much slower)"
     echo
     echo "Quick start (run these inside this folder):"
     echo
@@ -55,7 +55,7 @@ for platform in "${platforms[@]}"; do
       echo "  xattr -dr com.apple.quarantine .    # once: let macOS run the downloaded files"
     fi
     echo "  ${run}dilithium-cli${ext} init                        # new wallet; write down the 24 words"
-    echo "  ${run}dilithium-miner${ext} --miner <your-address> --threads 4"
+    echo "  ${run}dilithium-cpu-gpu-miner${ext} --address <your-address> --threads 4"
     echo "  ${run}dilithium-cli${ext} send <address> <amount>     # send DLT"
     echo
     echo "The first run syncs the whole chain, which takes a while."

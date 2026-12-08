@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const NodeGUIVersion = "4.4.2"
+const NodeGUIVersion = "4.4.3"
 
 // apiResponse matches the node's response format
 type apiResponse struct {
