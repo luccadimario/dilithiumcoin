@@ -141,7 +141,7 @@ func printUsage() {
 	fmt.Println("WALLET COMMANDS:")
 	fmt.Println("  init                      Create a new wallet with recovery phrase")
 	fmt.Println("  wallet restore            Restore wallet from recovery phrase")
-	fmt.Println("  address                   Show your wallet address")
+	fmt.Println("  address [--raw]           Show your wallet address (--raw: 40-char form)")
 	fmt.Println("  balance [address]         Check balance (yours or specified address)")
 	fmt.Println()
 	fmt.Println("TRANSACTION COMMANDS:")

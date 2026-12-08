@@ -146,6 +146,8 @@ func cmdInit(args []string) {
 	fmt.Printf("  Algorithm: CRYSTALS-Dilithium Mode3\n")
 	fmt.Printf("  Security:  192-bit (quantum-safe)\n")
 	fmt.Printf("  Address:   %s\n", AddressToChecksummed(address))
+	fmt.Printf("  Raw form:  %s\n", address)
+	fmt.Println("             (same address; miners older than v4.4.3 need the raw form)")
 	fmt.Println()
 
 	if mnemonicPhrase != "" {
@@ -182,6 +184,7 @@ func cmdInit(args []string) {
 func cmdAddress(args []string) {
 	fs := flag.NewFlagSet("address", flag.ExitOnError)
 	walletDir := fs.String("wallet", DefaultWalletDir, "Wallet directory")
+	raw := fs.Bool("raw", false, "Print the raw 40-character form (for miners older than v4.4.3)")
 	fs.Parse(args)
 
 	address, err := loadAddress(*walletDir)
@@ -191,6 +194,10 @@ func cmdAddress(args []string) {
 		os.Exit(1)
 	}
 
+	if *raw {
+		fmt.Println(address)
+		return
+	}
 	fmt.Println(AddressToChecksummed(address))
 }
 
@@ -229,6 +236,7 @@ func cmdWalletInfo(args []string) {
 	fmt.Printf("Algorithm:    CRYSTALS-Dilithium Mode3\n")
 	fmt.Printf("Security:     192-bit (quantum-safe)\n")
 	fmt.Printf("Address:      %s\n", AddressToChecksummed(address))
+	fmt.Printf("Raw form:     %s (for miners older than v4.4.3)\n", address)
 	fmt.Printf("Encrypted:    %s\n", encrypted)
 	fmt.Printf("Location:     %s\n", *walletDir)
 	fmt.Printf("Private Key:  %s\n", privateKeyPath)
