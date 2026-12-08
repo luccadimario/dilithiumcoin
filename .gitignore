@@ -50,3 +50,7 @@ desk.db-*
 # Frontend deps/builds for newer apps
 cmd/*/frontend/node_modules/
 cmd/*/frontend/dist/
+
+# stray build outputs inside cmd/
+cmd/dilithium-cli/rebellion-cli
+cmd/dilithium-exchange/dilithium-exchange
