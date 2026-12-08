@@ -1,6 +1,6 @@
 # Dilithium: A Post-Quantum Proof-of-Work Cryptocurrency
 
-**Version 1.0 — February 2026**
+**Version 1.1 | December 2026**
 
 ## Abstract
 
@@ -10,7 +10,7 @@ We present Dilithium, a proof-of-work cryptocurrency that replaces the elliptic 
 
 The security of Bitcoin and most existing cryptocurrencies depends on the computational hardness of the elliptic curve discrete logarithm problem (ECDLP). Shor's algorithm, running on a sufficiently large quantum computer, solves ECDLP in polynomial time, rendering ECDSA signatures forgeable. While large-scale fault-tolerant quantum computers do not yet exist, the timeline for their arrival is uncertain, and blockchain addresses holding funds today must remain secure for decades.
 
-NIST completed its Post-Quantum Cryptography standardization process in 2024, selecting CRYSTALS-Dilithium (FIPS 204, ML-DSA) as the primary signature standard. Dilithium is a lattice-based scheme whose security relies on the hardness of the Module Learning With Errors (MLWE) problem, which is believed to resist both classical and quantum attacks.
+NIST completed its Post-Quantum Cryptography standardization process in 2024, selecting CRYSTALS-Dilithium as the primary signature standard, published as ML-DSA (FIPS 204). Dilithium is a lattice-based scheme whose security relies on the hardness of the Module Learning With Errors (MLWE) problem, which is believed to resist both classical and quantum attacks.
 
 This paper describes a blockchain built from the ground up with CRYSTALS-Dilithium as the sole signature algorithm. Every transaction, from the genesis block forward, is signed with a post-quantum key pair. No migration or hybrid scheme is necessary because no legacy cryptography is present.
 
@@ -28,7 +28,7 @@ All transaction signatures use CRYSTALS-Dilithium Mode3, which targets NIST Secu
 | Security level | NIST Level 3 (~192-bit) |
 | Underlying problem | Module-LWE |
 
-The implementation uses Cloudflare's `circl` library, which provides a constant-time, side-channel-resistant Dilithium implementation in Go.
+The implementation uses Cloudflare's `circl` library, which provides a constant-time, side-channel-resistant Dilithium implementation in Go. Dilithium uses the round-3 CRYSTALS-Dilithium Mode3 parameter set (`circl/sign/dilithium/mode3`). The final FIPS 204 standard (ML-DSA-65) has the same lattice dimensions and security level but changes several details (hashing, challenge length, signature size of 3,309 bytes), so Dilithium signatures are not interchangeable with ML-DSA-65 signatures.
 
 ### 2.2 Address Derivation
 
@@ -38,7 +38,7 @@ An address is derived from a public key by computing:
 address = hex(SHA-256(public_key_bytes))[0:40]
 ```
 
-This produces a 40-character hexadecimal string (20 bytes), providing 160 bits of collision resistance against address impersonation.
+This produces a 40-character hexadecimal string (20 bytes). Impersonating an existing address requires a second preimage of the truncated hash, which costs about 2^160 work.
 
 ### 2.3 Key Generation and Recovery
 
@@ -163,12 +163,12 @@ A block is accepted if and only if:
 
 ### 4.5 Genesis Block
 
-The genesis block was mined on February 1, 2025:
+The genesis block is a fixed, hard-coded block that every node constructs identically. Its timestamp is a placeholder set when the protocol was designed, not a launch date: no blocks were mined until the public network launched on **February 13, 2026** (block 1). The genesis block contains no transactions, so there is no premine.
 
 | Field | Value |
 |-------|-------|
 | Index | 0 |
-| Timestamp | 1738368000 (2025-02-01 00:00:00 UTC) |
+| Timestamp | 1738368000 (2025-02-01 00:00:00 UTC, placeholder; see above) |
 | Transactions | (empty) |
 | PreviousHash | `"0"` |
 | Difficulty | 6 |
@@ -261,7 +261,7 @@ After approximately 64 halvings, the reward reaches zero and miners are compensa
 
 ### 7.2 Halving Interval
 
-At 60-second block times, 250,000 blocks corresponds to approximately 174 days. The first halving is expected roughly 6 months after genesis.
+At 60-second block times, 250,000 blocks corresponds to approximately 174 days. In practice blocks have averaged somewhat slower than target (the network reached block 200,000 in December 2026, about ten months after launch), so the first halving is expected in early 2027.
 
 ## 8. Network Protocol
 
@@ -390,11 +390,13 @@ Rate limiting is applied at 600 requests/minute for reads, 120 for writes, and 6
 
 ## 12. Conclusion
 
-Dilithium demonstrates that a fully post-quantum cryptocurrency can be built today using standardized cryptography. By using CRYSTALS-Dilithium Mode3 exclusively — with no legacy signature algorithms — the system avoids the complexity of hybrid schemes and migration paths. The SHA-256 proof-of-work mechanism provides a well-understood consensus layer, while the LWMA difficulty adjustment and bit-granularity targets enable responsive, smooth mining difficulty. The 25,000,000 DLT supply cap, halving schedule, and transaction fee system provide a deflationary monetary policy. The network protocol, with headers-first sync, peer scoring, and subnet-diverse peer selection, ensures robust decentralized operation.
+Dilithium demonstrates that a fully post-quantum cryptocurrency can be built today using standardized cryptography. By using CRYSTALS-Dilithium Mode3 exclusively — with no legacy signature algorithms — the system avoids the complexity of hybrid schemes and migration paths. The SHA-256 proof-of-work mechanism provides a well-understood consensus layer, while the LWMA difficulty adjustment and bit-granularity targets enable responsive, smooth mining difficulty. The 25,000,000 DLT supply cap, halving schedule, and transaction fee system provide a fixed, disinflationary monetary policy. The network protocol, with headers-first sync, peer scoring, and subnet-diverse peer selection, ensures robust decentralized operation.
 
 ## References
 
-1. Ducas, L., Kiltz, E., Lepoint, T., Lyubashevsky, V., Schwabe, P., Seiler, G., Stehlé, D. (2024). CRYSTALS-Dilithium: A Lattice-Based Digital Signature Scheme. NIST FIPS 204 (ML-DSA).
+1. Bai, S., Ducas, L., Kiltz, E., Lepoint, T., Lyubashevsky, V., Schwabe, P., Seiler, G., Stehlé, D. (2021). CRYSTALS-Dilithium: Algorithm Specifications and Supporting Documentation (Round 3).
+
+   NIST (2024). FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA).
 
 2. Nakamoto, S. (2008). Bitcoin: A Peer-to-Peer Electronic Cash System.
 

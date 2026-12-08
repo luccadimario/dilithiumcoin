@@ -7,7 +7,7 @@ A quantum-safe, peer-to-peer cryptocurrency blockchain implementation in Go with
 
 ## Quantum Safety
 
-Dilithium is one of the first blockchains with **native post-quantum cryptographic signatures**. All transactions are signed using **CRYSTALS-Dilithium Mode3** (the NIST post-quantum standard), providing **192-bit quantum-safe security**. This means Dilithium wallets and transactions are resistant to attacks from both classical and quantum computers.
+Dilithium is one of the first blockchains with **native post-quantum cryptographic signatures**. All transactions are signed using **CRYSTALS-Dilithium Mode3** (round 3 of the scheme NIST standardized as ML-DSA in FIPS 204), at **NIST security level 3**. This means Dilithium wallets and transactions are resistant to attacks from both classical and quantum computers.
 
 | Property | Value |
 |----------|-------|
@@ -20,7 +20,7 @@ Dilithium is one of the first blockchains with **native post-quantum cryptograph
 
 ## Features
 
-- **Post-Quantum Security** - CRYSTALS-Dilithium Mode3 signatures (NIST PQC standard)
+- **Post-Quantum Security** - CRYSTALS-Dilithium Mode3 signatures (the scheme behind NIST's ML-DSA)
 - **Proof-of-Work Mining** - SHA-256 based mining with configurable difficulty
 - **Competitive Mining** - Multiple nodes compete to mine blocks; first valid block wins
 - **P2P Networking** - Nodes automatically sync and broadcast transactions/blocks
@@ -29,6 +29,17 @@ Dilithium is one of the first blockchains with **native post-quantum cryptograph
 - **REST API** - HTTP endpoints for interacting with the node
 - **UPnP Support** - Automatic port forwarding for easier connectivity
 - **Cross-Platform** - Builds for Linux, macOS, and Windows (amd64/arm64)
+
+## Launch and Distribution
+
+- **No premine, no ICO, no dev fee.** The genesis block has no transactions; every DLT in existence is a 50 DLT block reward. Supply at any height is exactly 50 DLT x height, which anyone can check from the chain.
+- **Launch:** the public network started on **February 13, 2026** (block 1). The genesis block carries a fixed placeholder timestamp (February 1, 2025) from when the protocol was designed; nothing was mined before February 13, 2026.
+- **Supply:** 25,000,000 DLT max, 50 DLT per block, halving every 250,000 blocks.
+- **Holders:** the full breakdown, including the developer's own address and balance, is at [dilithiumcoin.com/distribution](https://dilithiumcoin.com/distribution).
+
+## Audits and Review
+
+Consensus rules, the full supply history and every block's proof of work have been checked by replaying the entire chain from genesis ([`chainaudit_test.go`](chainaudit_test.go)). Review and bug reports are welcome; see [SECURITY.md](SECURITY.md) for security issues.
 
 ## Quick Start
 
@@ -76,8 +87,8 @@ xattr -d com.apple.quarantine dilithium*   # macOS only
 
 | Miner | Language | Description |
 |-------|----------|-------------|
-| `cmd/dilithium-miner` | Go | CPU miner. Simple, works everywhere. |
-| `cmd/dilithium-cpu-gpu-miner` | Go | Optimized CPU miner with optional CUDA GPU support. Pre-built binaries run in CPU mode. |
+| `cmd/dilithium-miner` | Go | Simple reference CPU miner (about 18x slower than the CPU/GPU miner). |
+| `cmd/dilithium-cpu-gpu-miner` | Go | **Recommended.** Fast midstate CPU miner with optional CUDA GPU support. Pre-built binaries run in CPU mode. |
 | `cmd/dilithium-gpu-miner` | Rust+CUDA | **Recommended for GPU mining.** Highest performance on NVIDIA GPUs. |
 
 > **GPU Miner (Rust+CUDA)**: Recommended for maximum GPU hashrate. Requires Rust toolchain and CUDA Toolkit — see [GPU Miner docs](cmd/dilithium-gpu-miner/README.md).
@@ -107,17 +118,20 @@ Requires Go 1.25 or later.
 ### Create a Wallet
 
 ```bash
-./dilithium-cli wallet create
+./dilithium-cli init      # new wallet; write down the 24 words
 ```
 
 ### Start Mining
 
 ```bash
-# Simplest — auto-starts an embedded node
-./dilithium-miner --miner YOUR_WALLET_ADDRESS
+# Recommended: the fast CPU miner. Starts an embedded node by itself.
+./dilithium-cpu-gpu-miner --address YOUR_WALLET_ADDRESS --threads 4
 
 # Or connect to your own node
-./dilithium-miner --node http://localhost:8001 --miner YOUR_WALLET_ADDRESS
+./dilithium-cpu-gpu-miner --no-node --node http://localhost:8001 --address YOUR_WALLET_ADDRESS
+
+# Measure your hashrate
+./dilithium-cpu-gpu-miner --benchmark
 ```
 
 ### GPU Mining (NVIDIA)
@@ -333,7 +347,7 @@ For nodes to connect over the internet:
 
 ## License
 
-MIT License
+MIT License. See [LICENSE](LICENSE).
 
 ## Contributing
 
