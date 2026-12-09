@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	AppVersion = "4.4.3"
+	AppVersion = "4.5.0"
 	AppName    = "dilithium-cli"
 )
 

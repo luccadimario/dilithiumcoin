@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var AppVersion = "4.4.3"
+var AppVersion = "4.5.0"
 
 const banner = `
   ██████╗ ██╗██╗     ██╗████████╗██╗  ██╗██╗██╗   ██╗███╗   ███╗

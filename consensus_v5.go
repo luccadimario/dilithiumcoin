@@ -23,7 +23,7 @@ import (
 //     (was 2 hours), so the decay can't be bought by faking the clock.
 
 // ForkV5Height is the activation height. A var so tests can lower it.
-var ForkV5Height int64 = 1 << 62 // set to the real height for the release
+var ForkV5Height int64 = 205000
 
 const (
 	StallDecayStart      = 10 * 60 // seconds of gap before the difficulty starts to drop

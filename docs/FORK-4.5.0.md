@@ -1,10 +1,11 @@
-# v4.5.0 hard fork (draft for review)
+# v4.5.0 hard fork: activates at block 205,000
 
 Code: `consensus_v5.go` (rules), `consensus_v5_test.go`, `TestV5ReplayRecent` in
 `chainaudit_test.go` (replays recent mainnet blocks under v5: 0 mismatches over
 2,977 blocks where no decay applies).
 
-Activation: block height H (ForkV5Height). Every rule below applies only to
+Activation: block height H = 205,000 (ForkV5Height), expected around
+December 12, 2026. Every rule below applies only to
 blocks with Index >= H. Blocks below H are validated exactly as today, so the
 existing chain replays unchanged.
 
@@ -70,8 +71,8 @@ template timestamp), they just don't benefit from decay until they refresh.
 
 ## 5. Rollout
 
-1. Release 4.5.0 with H about 5-7 days ahead (~7,000-10,000 blocks at
-   current rates; pick a height, not a date).
+1. Release 4.5.0 with H = 205,000 (released December 9, 2026, at height
+   ~200,900: about 4,100 blocks of notice).
 2. Upgrade seed1, deepspace9, the Pi; announce in Discord with the height.
 3. Nodes still on 4.4.x after H reject the first block that uses a new rule
    and stall; they rejoin after upgrading.

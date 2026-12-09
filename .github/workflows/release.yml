@@ -256,6 +256,13 @@ jobs:
           body: |
             ## Dilithium ${{ github.ref_name }}
 
+            > **Required upgrade: network upgrade at block 205,000.** Everyone running a node or a miner must upgrade before the chain reaches block 205,000 (about December 12, 2026). From that block:
+            > - if no block is found for 10 minutes, the difficulty drops one step for every further 5 minutes, so the chain keeps moving when hashrate leaves;
+            > - mining rewards that were paid to the `dlt1...` form of an address become spendable by that address;
+            > - block timestamps may be at most 5 minutes ahead of real time.
+            >
+            > Nodes on older versions stop following the chain at the first block that uses the new difficulty rule. Details: `docs/FORK-4.5.0.md`.
+
             ### Start here: one download per platform
 
             Each bundle unpacks to a folder with the node, CLI and miners, ready to run.

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const MinerGUIVersion = "4.4.3"
+const MinerGUIVersion = "4.5.0"
 
 // MinerStatus holds current mining state for the frontend
 type MinerStatus struct {

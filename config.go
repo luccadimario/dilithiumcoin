@@ -14,16 +14,16 @@ import (
 
 const (
 	// Version is the current Dilithium version
-	Version = "4.4.3"
+	Version = "4.5.0"
 
 	// VersionMajor is the major version number
 	VersionMajor = 4
 
 	// VersionMinor is the minor version number
-	VersionMinor = 4
+	VersionMinor = 5
 
 	// VersionPatch is the patch version number
-	VersionPatch = 3
+	VersionPatch = 0
 
 	// VersionPreRelease is the pre-release identifier (empty for release)
 	VersionPreRelease = ""
