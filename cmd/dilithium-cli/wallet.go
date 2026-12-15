@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -488,6 +489,9 @@ func loadAddress(walletDir string) (string, error) {
 	return hex.EncodeToString(hash[:])[:40], nil
 }
 
+// promptOut is where passphrase prompts go (sign-message sends them to stderr).
+var promptOut io.Writer = os.Stdout
+
 // loadPrivateKey loads the private key from wallet directory
 func loadPrivateKey(walletDir string) (*mode3.PrivateKey, error) {
 	privateKeyPath := filepath.Join(walletDir, "private.pem")
@@ -505,7 +509,7 @@ func loadPrivateKey(walletDir string) (*mode3.PrivateKey, error) {
 
 	if block.Type == "DILITHIUM ENCRYPTED PRIVATE KEY" {
 		// Encrypted key — prompt for passphrase
-		fmt.Print("Enter wallet passphrase: ")
+		fmt.Fprint(promptOut, "Enter wallet passphrase: ")
 		passphrase := readPassphrase()
 		decrypted, err := decryptKey(block.Bytes, passphrase)
 		if err != nil {
@@ -524,17 +528,22 @@ func loadPrivateKey(walletDir string) (*mode3.PrivateKey, error) {
 	return &sk, nil
 }
 
+// stdinReader is shared so consecutive prompts don't lose buffered input.
+var stdinReader = bufio.NewReader(os.Stdin)
+
 // readPassphrase reads a line from stdin (passphrase input)
 func readPassphrase() string {
-	reader := bufio.NewReader(os.Stdin)
-	line, _ := reader.ReadString('\n')
+	line, _ := stdinReader.ReadString('\n')
 	return strings.TrimSpace(line)
 }
 
 // deriveKey derives a 32-byte AES key from a passphrase and salt using SHA-256 stretching
 func deriveKey(passphrase string, salt []byte) []byte {
 	// Simple key stretching: SHA-256(salt || passphrase) iterated 100,000 times
-	key := sha256.Sum256(append(salt, []byte(passphrase)...))
+	// Copy: salt may be a subslice of the encrypted blob, and appending in
+	// place would overwrite the nonce that follows it.
+	buf := append(append(make([]byte, 0, len(salt)+len(passphrase)), salt...), passphrase...)
+	key := sha256.Sum256(buf)
 	for i := 0; i < 100_000; i++ {
 		key = sha256.Sum256(key[:])
 	}

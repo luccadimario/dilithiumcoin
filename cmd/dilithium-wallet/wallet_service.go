@@ -349,7 +349,10 @@ func (ws *walletService) loadAddressFromDisk() (string, error) {
 // --- Encryption functions (same as CLI for compatibility) ---
 
 func deriveKey(passphrase string, salt []byte) []byte {
-	key := sha256.Sum256(append(salt, []byte(passphrase)...))
+	// Copy: salt may be a subslice of the encrypted blob, and appending in
+	// place would overwrite the nonce that follows it.
+	buf := append(append(make([]byte, 0, len(salt)+len(passphrase)), salt...), passphrase...)
+	key := sha256.Sum256(buf)
 	for i := 0; i < 100_000; i++ {
 		key = sha256.Sum256(key[:])
 	}
