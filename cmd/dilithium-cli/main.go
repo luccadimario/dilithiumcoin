@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	AppVersion = "4.5.0"
+	AppVersion = "4.5.1"
 	AppName    = "dilithium-cli"
 )
 
@@ -48,6 +48,8 @@ func main() {
 		cmdSend(args)
 	case "sign-message":
 		cmdSignMessage(args)
+	case "verify-message":
+		cmdVerifyMessage(args)
 	case "transaction", "tx":
 		handleTransaction(args)
 
@@ -147,7 +149,8 @@ func printUsage() {
 	fmt.Println("TRANSACTION COMMANDS:")
 	fmt.Println("  send <address> <amount>   Send DLT to an address")
 	fmt.Println("  tx sign [options]         Sign a transaction manually")
-	fmt.Println("  sign-message --message M  Sign an arbitrary message (for exchange login etc.)")
+	fmt.Println("  sign-message --message M  Sign a message to prove you own your address (votes, login)")
+	fmt.Println("  verify-message --file F   Check a signed message and show who signed it")
 	fmt.Println()
 	fmt.Println("NETWORK COMMANDS:")
 	fmt.Println("  status                    Node status")
