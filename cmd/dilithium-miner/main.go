@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	AppVersion = "4.5.0"
+	AppVersion = "4.5.1"
 	AppName    = "dilithium-miner"
 )
 
